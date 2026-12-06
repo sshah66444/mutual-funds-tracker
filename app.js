@@ -89,15 +89,36 @@ function loadFromCache(key, maxAgeMs = 7200000) {
     }
 }
 
+// Manual refresh helper for mobile/desktop
+function refreshAllData() {
+    const label = document.getElementById('data-feed-label');
+    if (label) label.textContent = 'Refreshing...';
+    loadData();
+}
+
+function setDataFeedStatus(source, latestDate) {
+    const badge = document.getElementById('data-feed-badge');
+    const label = document.getElementById('data-feed-label');
+    if (!badge || !label) return;
+    if (source === 'live') {
+        label.textContent = latestDate ? `Live Feed · ${latestDate} ↻` : 'Live Data Feed ↻';
+        badge.style.opacity = '1';
+    } else {
+        label.textContent = latestDate ? `Offline Snapshot · ${latestDate} ↻` : 'Offline Snapshot ↻';
+        badge.style.opacity = '0.85';
+    }
+}
+
 // Load JSON Data with Offline-First & Cache Strategy
 async function loadData() {
     try {
         let mufapLoaded = false;
+        let dataSource = 'offline';
         
         // 1. Try to load from online fetch
         try {
             const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 6000); // 6s timeout
+            const timeoutId = setTimeout(() => controller.abort(), 25000); // 25s timeout for mobile networks
             const mufapUrl = getUrl('mufap');
             console.log("Fetching MUFAP data from:", mufapUrl);
             
@@ -110,6 +131,7 @@ async function loadData() {
                     fundsData = fetched;
                     saveToCache('mufap', fundsData);
                     mufapLoaded = true;
+                    dataSource = 'live';
                     console.log("MUFAP data loaded from online fetch:", fundsData.length, "funds");
                 }
             }
@@ -233,6 +255,10 @@ async function loadData() {
 
         // Load saved investment entries from localStorage
         loadInvestmentsFromStorage();
+
+        // Update Live vs Offline feed badge
+        const latestDateEl = document.getElementById('data-update-date');
+        setDataFeedStatus(dataSource, latestDateEl ? latestDateEl.textContent.trim() : '');
         
     } catch (error) {
         console.error("Error loading data:", error);

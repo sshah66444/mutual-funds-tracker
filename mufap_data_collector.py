@@ -895,7 +895,7 @@ def main(push=True, out_dir=DEFAULT_OUT_DIR):
 
         out_path = os.path.join(out_dir, "mufap_data.json")
         with open(out_path, 'w', encoding='utf-8') as f:
-            json.dump(strip_unsafe_markup(final_funds), f, indent=2, ensure_ascii=False)
+            json.dump(strip_unsafe_markup(final_funds), f, separators=(',', ':'), ensure_ascii=False)
             f.write("\n")
             
         print(f"Scrape and scoring complete! Saved {len(final_funds)} scored funds to {out_path}")

@@ -92,9 +92,9 @@
                             <h1>Invest Smart in Pakistan's Mutual Funds</h1>
                             <p>Track Net Asset Values (NAVs), analyze historical performance, compare different risk profiles, and design your optimal asset allocation model portfolio using verified data directly from MUFAP.</p>
                         </div>
-                        <div class="banner-badge">
-                            <i class="fa-solid fa-circle-check"></i> Live Data Feed
-                        </div>
+                        <button type="button" class="banner-badge" id="data-feed-badge" onclick="refreshAllData()" title="Tap to refresh data" style="cursor:pointer; border:none;">
+                            <i class="fa-solid fa-circle-check"></i> <span id="data-feed-label">Loading Feed...</span>
+                        </button>
                     </div>
 
                     <div class="metrics-grid">

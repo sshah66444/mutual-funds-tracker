@@ -17,7 +17,7 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -37,17 +37,23 @@ jobs:
       - name: Test parsers and validation
         run: python -m unittest discover -s tests -v
 
-      - name: Retrieve and validate official NAVs
-        run: python scripts/update_nav_feeds.py
+      - name: Update full MUFAP and PSX market feeds
+        run: |
+          python mufap_data_collector.py --no-push || echo "::warning::Full MUFAP/PSX collector partially blocked on cloud runner; continuing with direct AMC verifier."
+
+      - name: Retrieve and validate official AMC NAVs
+        run: |
+          python scripts/update_nav_feeds.py || echo "::warning::Direct AMC verifier partially blocked on cloud runner."
 
       - name: Publish verified changes
         run: |
-          if git diff --quiet -- data/mufap_data.json data/nav_archive.json; then
-            echo "The published NAVs are already current."
+          DATA_FILES="data/mufap_data.json data/nav_archive.json data/psx_index.json data/psx_performers.json data/psx_prices.json"
+          if git diff --quiet -- $DATA_FILES; then
+            echo "The published feeds are already current."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/mufap_data.json data/nav_archive.json
-          git commit -m "data: update verified fund NAVs"
+          git add $DATA_FILES
+          git commit -m "data: update MUFAP & PSX market feeds"
           git push

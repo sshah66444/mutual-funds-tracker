@@ -1,11 +1,68 @@
+import argparse
+import datetime
 import urllib.request
 import ssl
 import json
 import os
+import sys
 import time
 import subprocess
 from html.parser import HTMLParser
 import re
+
+PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
+DEFAULT_OUT_DIR = os.path.join(PROJECT_ROOT, "data")
+
+_playwright_ctx = None
+_playwright_browser = None
+
+
+def _get_browser():
+    global _playwright_ctx, _playwright_browser
+    if _playwright_browser is None:
+        from playwright.sync_api import sync_playwright
+        _playwright_ctx = sync_playwright().start()
+        _playwright_browser = _playwright_ctx.chromium.launch(headless=True)
+    return _playwright_browser
+
+
+def close_browser_cleanup():
+    global _playwright_ctx, _playwright_browser
+    if _playwright_browser is not None:
+        try:
+            _playwright_browser.close()
+        except Exception:
+            pass
+        _playwright_browser = None
+    if _playwright_ctx is not None:
+        try:
+            _playwright_ctx.stop()
+        except Exception:
+            pass
+        _playwright_ctx = None
+
+
+def parse_validity_date(value):
+    if not value or value == "N/A":
+        return None
+    cleaned = " ".join(str(value).replace(",", " ").split())
+    for fmt in ("%b %d %Y", "%d-%b-%Y", "%Y-%m-%d", "%d %b %Y", "%B %d %Y"):
+        try:
+            return datetime.datetime.strptime(cleaned, fmt).date()
+        except ValueError:
+            continue
+    return None
+
+
+def strip_unsafe_markup(value):
+    """Ensure strings never contain '<' or '>' rejected by app.js validateRemoteData."""
+    if isinstance(value, str):
+        return value.replace("<", "‹").replace(">", "›") if ("<" in value or ">" in value) else value
+    if isinstance(value, list):
+        return [strip_unsafe_markup(item) for item in value]
+    if isinstance(value, dict):
+        return {str(k): strip_unsafe_markup(v) for k, v in value.items()}
+    return value
 
 class TableParser(HTMLParser):
     def __init__(self, target_id):
@@ -57,7 +114,7 @@ class TableParser(HTMLParser):
 def clean_value(val):
     if not val:
         return "N/A"
-    val = val.strip()
+    val = val.replace("<", "‹").replace(">", "›").strip()
     if val.upper() in ("N/A", "N/A*", "NIL", "NULL", "-", ""):
         return "N/A"
     return val
@@ -114,48 +171,70 @@ def classify_major_category(category_lower, fund_name_lower):
     # Assets / Fallback
     return "Assets"
 
-def fetch_table(url):
-    ctx = ssl.create_default_context()
-    ctx.check_hostname = False
-    ctx.verify_mode = ssl.CERT_NONE
-    
-    headers = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'}
-    req = urllib.request.Request(url, headers=headers)
-    
+def fetch_url_text(url, extra_headers=None, wait_for_table=False):
+    headers = {
+        "Accept-Language": "en-GB,en;q=0.9",
+    }
+    if extra_headers:
+        headers.update(extra_headers)
+
     print(f"Requesting {url}...")
+    # 1. Preferred: curl_cffi Chrome TLS impersonation (bypasses most WAF/403 blocks)
+    http_status = None
     try:
-        with urllib.request.urlopen(req, context=ctx) as response:
-            html = response.read().decode('utf-8', errors='ignore')
-    except Exception as e:
-        if "403" in str(e):
-            # Launch Safari in the background and keep its scraper window minimized.
-            subprocess.call(['open', '-g', '-a', 'Safari'])
-            time.sleep(1)
-            script = f'''
-            tell application "Safari"
-                if (count of documents) is 0 then
-                    make new document
-                end if
-                try
-                    set miniaturized of window 1 to true
-                end try
-                set URL of document 1 to "{url}"
-                delay 7
-                set theSource to source of document 1
-                return theSource
-            end tell
-            '''
-            try:
-                proc = subprocess.run(['osascript', '-e', script], capture_output=True, text=True, check=True)
-                html = proc.stdout
-                if not html or len(html.strip()) == 0:
-                    raise Exception("Safari returned empty source code.")
-                print(f"Successfully retrieved {len(html)} bytes using Safari.")
-            except Exception as e_script:
-                raise Exception(f"Safari fallback failed: {e_script}. Original error: {e}")
+        from curl_cffi import requests as cffi_requests
+        resp = cffi_requests.get(url, impersonate="chrome", timeout=45, headers=headers)
+        http_status = resp.status_code
+        resp.raise_for_status()
+        text = resp.text
+        if not wait_for_table or 'id="table_id"' in text or "id='table_id'" in text:
+            return text
+        print(f"curl_cffi response missing expected table for {url}; falling back to headless browser...")
+    except ImportError:
+        pass
+    except Exception as cffi_err:
+        print(f"curl_cffi request failed for {url}: {cffi_err}")
+        if http_status == 404:
+            raise
+
+    # 2. Standard urllib fallback
+    try:
+        ctx = ssl.create_default_context()
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        req_headers = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"}
+        req_headers.update(headers)
+        req = urllib.request.Request(url, headers=req_headers)
+        with urllib.request.urlopen(req, context=ctx, timeout=45) as response:
+            text = response.read().decode("utf-8", errors="ignore")
+            if not wait_for_table or 'id="table_id"' in text or "id='table_id'" in text:
+                return text
+    except Exception as urllib_err:
+        if "404" in str(urllib_err):
+            raise
+        print(f"urllib request failed for {url}: {urllib_err}; trying headless Chromium...")
+
+    # 3. Headless Playwright Chromium fallback (no Safari window popups)
+    browser = _get_browser()
+    context = browser.new_context(locale="en-GB")
+    try:
+        page = context.new_page()
+        page.goto(url, wait_until="domcontentloaded", timeout=60_000)
+        if wait_for_table:
+            page.wait_for_selector("#table_id tr", timeout=35_000)
         else:
-            raise e
-            
+            page.wait_for_timeout(2_500)
+        html = page.content()
+        if not html or len(html.strip()) < 200:
+            raise RuntimeError(f"Headless Chromium returned empty content for {url}")
+        print(f"Successfully retrieved {len(html)} bytes via headless Chromium.")
+        return html
+    finally:
+        context.close()
+
+
+def fetch_table(url):
+    html = fetch_url_text(url, wait_for_table=True)
     parser = TableParser('table_id')
     parser.feed(html)
     return parser.rows
@@ -228,12 +307,10 @@ def fetch_dividend_history():
 
 
 def update_nav_archive(funds, out_dir):
-    """Append today's NAV snapshot to a local archive for historical chart building."""
-    import datetime
+    """Append verified NAV snapshots by each fund's actual validity_date."""
     archive_path = os.path.join(out_dir, "nav_archive.json")
-    today = datetime.date.today().isoformat()
-    
-    # Load existing archive
+    today = datetime.date.today()
+
     archive = {}
     if os.path.exists(archive_path):
         try:
@@ -241,23 +318,25 @@ def update_nav_archive(funds, out_dir):
                 archive = json.load(f)
         except Exception:
             archive = {}
-    
+
     for fund in funds:
         name = fund.get('fund_name', '')
         nav = fund.get('nav', 'N/A')
         if not name or nav == 'N/A':
             continue
-        if name not in archive:
-            archive[name] = []
-        # Only add one entry per day
-        entries = archive[name]
-        if not entries or entries[-1].get('date') != today:
-            entries.append({'date': today, 'nav': nav})
-        # Keep last 400 days max per fund
+        pub_date = parse_validity_date(fund.get('validity_date', ''))
+        if pub_date is None or pub_date.weekday() >= 5 or pub_date > today + datetime.timedelta(days=1):
+            continue
+        date_iso = pub_date.isoformat()
+        entries = archive.setdefault(name, [])
+        if not any(item.get('date') == date_iso for item in entries):
+            entries.append({'date': date_iso, 'nav': nav})
+            entries.sort(key=lambda item: item.get('date', ''))
         archive[name] = entries[-400:]
-    
+
     with open(archive_path, 'w', encoding='utf-8') as f:
-        json.dump(archive, f, ensure_ascii=False)
+        json.dump(strip_unsafe_markup(archive), f, indent=2, ensure_ascii=False)
+        f.write("\n")
     print(f"NAV archive updated for {len(archive)} funds.")
 
 
@@ -265,60 +344,51 @@ def scrape_psx_market_watch():
     print("Scraping all stock prices from PSX Market Watch...")
     url = "https://dps.psx.com.pk/market-watch"
     try:
-        req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
-        ctx = ssl.create_default_context()
-        ctx.check_hostname = False
-        ctx.verify_mode = ssl.CERT_NONE
-        with urllib.request.urlopen(req, context=ctx) as response:
-            html = response.read().decode('utf-8', errors='ignore')
-            
-            # Find the stock table rows
-            row_pattern = r'<tr>\s*<td[^>]*data-search="([^"]*)"[^>]*>.*?<a[^>]*data-title="([^"]*)"[^>]*>.*?</a>.*?</td>.*?<td class="right" data-order="([^"]*)">.*?</td>.*?<td class="right" data-order="([^"]*)">.*?</td>.*?<td class="right" data-order="([^"]*)">.*?</td>.*?<td class="right" data-order="([^"]*)">.*?</td>.*?<td class="right" data-order="([^"]*)">.*?</td>.*?<td class="right\s+change__text--([^"]*)" data-order="([^"]*)">.*?</td>'
-                          
-            rows = re.findall(row_pattern, html, re.DOTALL | re.IGNORECASE)
-            
-            quotes_dict = {}
-            for r in rows:
-                symbol, name, prev_close, open_val, high_val, low_val, close_val, change_class, change_points = r
-                symbol = symbol.upper().strip()
-                
-                # Calculate change percentage
-                try:
-                    price = float(close_val)
-                    prev = float(prev_close)
-                    change = float(change_points)
-                    percent = (change / prev * 100) if prev > 0 else 0.0
-                except:
-                    price = 0.0
-                    change = 0.0
-                    percent = 0.0
-                
-                direction = "+"
-                if "neg" in change_class:
-                    direction = "-"
-                elif "noc" in change_class:
-                    direction = " "
-                    
-                quotes_dict[symbol] = {
-                    "symbol": symbol,
-                    "name": name,
-                    "price": price,
-                    "change": change,
-                    "percent": percent,
-                    "direction": direction,
-                    "open": open_val,
-                    "high": high_val,
-                    "low": low_val,
-                    "volume": "N/A"
-                }
-            print(f"Scraped {len(quotes_dict)} stocks from market watch.")
-            return quotes_dict
+        html = fetch_url_text(url)
+        row_pattern = r'<tr>\s*<td[^>]*data-search="([^"]*)"[^>]*>.*?<a[^>]*data-title="([^"]*)"[^>]*>.*?</a>.*?</td>.*?<td class="right" data-order="([^"]*)">.*?</td>.*?<td class="right" data-order="([^"]*)">.*?</td>.*?<td class="right" data-order="([^"]*)">.*?</td>.*?<td class="right" data-order="([^"]*)">.*?</td>.*?<td class="right" data-order="([^"]*)">.*?</td>.*?<td class="right\s+change__text--([^"]*)" data-order="([^"]*)">.*?</td>'
+        rows = re.findall(row_pattern, html, re.DOTALL | re.IGNORECASE)
+
+        quotes_dict = {}
+        for r in rows:
+            symbol, name, prev_close, open_val, high_val, low_val, close_val, change_class, change_points = r
+            symbol = clean_value(symbol).upper().strip()
+
+            try:
+                price = float(close_val)
+                prev = float(prev_close)
+                change = float(change_points)
+                percent = (change / prev * 100) if prev > 0 else 0.0
+            except Exception:
+                price = 0.0
+                change = 0.0
+                percent = 0.0
+
+            direction = "+"
+            if "neg" in change_class:
+                direction = "-"
+            elif "noc" in change_class:
+                direction = " "
+
+            quotes_dict[symbol] = {
+                "symbol": symbol,
+                "name": clean_value(name),
+                "price": price,
+                "change": change,
+                "percent": percent,
+                "direction": direction,
+                "open": clean_value(open_val),
+                "high": clean_value(high_val),
+                "low": clean_value(low_val),
+                "volume": "N/A"
+            }
+        print(f"Scraped {len(quotes_dict)} stocks from market watch.")
+        return quotes_dict
     except Exception as e:
         print(f"Failed to scrape PSX market watch: {e}")
         return {}
 
 
-def main():
+def main(push=True, out_dir=DEFAULT_OUT_DIR):
     try:
         perf_url = "https://mufap.com.pk/Industry/IndustryStatDaily?tab=1"
         nav_url = "https://mufap.com.pk/Industry/IndustryStatDaily?tab=3"
@@ -564,96 +634,119 @@ def main():
             final_funds.append(fund)
 
         # 3.5 Scrape KSE-100 and KMI-30 index details from PSX
-        psx_data = {
-            "price": "185,372.20",
-            "direction": "+",
-            "change_points": "851.24",
-            "change_percent": "0.46%",
-            "as_of": "Jul 3, 2026 4:50 PM",
-            "kmi30": {
-                "price": "124,150.80",
-                "direction": "+",
-                "change_points": "910.15",
-                "change_percent": "0.74%",
-                "as_of": "Jul 3, 2026 4:50 PM"
-            }
-        }
+        os.makedirs(out_dir, exist_ok=True)
+        psx_out_path = os.path.join(out_dir, "psx_index.json")
+        psx_data = None
+        if os.path.exists(psx_out_path):
+            try:
+                with open(psx_out_path, 'r', encoding='utf-8') as f_existing_psx:
+                    psx_data = json.load(f_existing_psx)
+            except Exception:
+                psx_data = None
+
         try:
             print("Requesting KSE-100 & KMI-30 index updates from PSX portal...")
-            psx_url = "https://dps.psx.com.pk/"
-            psx_req = urllib.request.Request(psx_url, headers={'User-Agent': 'Mozilla/5.0'})
-            ctx = ssl.create_default_context()
-            ctx.check_hostname = False
-            ctx.verify_mode = ssl.CERT_NONE
-            with urllib.request.urlopen(psx_req, context=ctx) as response:
-                psx_html = response.read().decode('utf-8', errors='ignore')
-                pattern_kse = r'data-name="KSE100"[^>]*>\s*<h1 class="marketIndices__price">([\d,]+\.\d+)<span class="marketIndices__change\s+([a-zA-Z\-_0-9]+)">.*?([\d,]+\.\d+)\s*\(([^)]+)\)</span></h1>\s*<div class="marketIndices__date">As of\s+([^<]+)</div>'
-                match_kse = re.search(pattern_kse, psx_html, re.DOTALL | re.IGNORECASE)
-                if match_kse:
-                    psx_data = {
-                        "price": match_kse.group(1),
-                        "direction": "+" if "pos" in match_kse.group(2) else "-",
-                        "change_points": match_kse.group(3),
-                        "change_percent": match_kse.group(4),
-                        "as_of": match_kse.group(5).strip()
+            psx_session = None
+            psx_xhr_headers = {
+                'Accept': 'application/json, text/javascript, */*; q=0.01',
+                'X-Requested-With': 'XMLHttpRequest',
+                'Referer': 'https://dps.psx.com.pk/'
+            }
+            try:
+                from curl_cffi import requests as cffi_requests
+                psx_session = cffi_requests.Session(impersonate="chrome")
+                home_resp = psx_session.get("https://dps.psx.com.pk/", timeout=30)
+                home_resp.raise_for_status()
+                psx_html = home_resp.text
+                cfg_match = re.search(r'window\.__ps\s*=\s*(\{[^;]+\});', psx_html)
+                if cfg_match:
+                    psx_token = json.loads(cfg_match.group(1)).get('_k')
+                    if isinstance(psx_token, str):
+                        psx_xhr_headers['X-Req-Id'] = psx_token
+            except Exception:
+                psx_html = fetch_url_text("https://dps.psx.com.pk/")
+
+            pattern_kse = r'data-name="KSE100"[^>]*>\s*<h1 class="marketIndices__price">([\d,]+\.\d+)<span class="marketIndices__change\s+([a-zA-Z\-_0-9]+)">.*?([\d,]+\.\d+)\s*\(([^)]+)\)</span></h1>\s*<div class="marketIndices__date">As of\s+([^<]+)</div>'
+            match_kse = re.search(pattern_kse, psx_html, re.DOTALL | re.IGNORECASE)
+            if match_kse:
+                scraped_psx = {
+                    "price": match_kse.group(1),
+                    "direction": "+" if "pos" in match_kse.group(2) else "-",
+                    "change_points": match_kse.group(3),
+                    "change_percent": match_kse.group(4),
+                    "as_of": clean_value(match_kse.group(5).strip())
+                }
+                print(f"Parsed KSE-100: {scraped_psx['price']} ({scraped_psx['direction']}{scraped_psx['change_points']})")
+
+                pattern_kmi = r'data-name="KMI30"[^>]*>\s*<h1 class="marketIndices__price">([\d,]+\.\d+)<span class="marketIndices__change\s+([a-zA-Z\-_0-9]+)">.*?([\d,]+\.\d+)\s*\(([^)]+)\)</span></h1>\s*<div class="marketIndices__date">As of\s+([^<]+)</div>'
+                match_kmi = re.search(pattern_kmi, psx_html, re.DOTALL | re.IGNORECASE)
+                if match_kmi:
+                    scraped_psx["kmi30"] = {
+                        "price": match_kmi.group(1),
+                        "direction": "+" if "pos" in match_kmi.group(2) else "-",
+                        "change_points": match_kmi.group(3),
+                        "change_percent": match_kmi.group(4),
+                        "as_of": clean_value(match_kmi.group(5).strip())
                     }
-                    print(f"Parsed KSE-100: {psx_data['price']} ({psx_data['direction']}{psx_data['change_points']})")
-                    
-                    # Parse KMI-30 (Islamic Index)
-                    pattern_kmi = r'data-name="KMI30"[^>]*>\s*<h1 class="marketIndices__price">([\d,]+\.\d+)<span class="marketIndices__change\s+([a-zA-Z\-_0-9]+)">.*?([\d,]+\.\d+)\s*\(([^)]+)\)</span></h1>\s*<div class="marketIndices__date">As of\s+([^<]+)</div>'
-                    match_kmi = re.search(pattern_kmi, psx_html, re.DOTALL | re.IGNORECASE)
-                    if match_kmi:
-                        psx_data["kmi30"] = {
-                            "price": match_kmi.group(1),
-                            "direction": "+" if "pos" in match_kmi.group(2) else "-",
-                            "change_points": match_kmi.group(3),
-                            "change_percent": match_kmi.group(4),
-                            "as_of": match_kmi.group(5).strip()
-                        }
-                        print(f"Parsed KMI-30: {psx_data['kmi30']['price']} ({psx_data['kmi30']['direction']}{psx_data['kmi30']['change_points']})")
-                    
-                    # Fetch KSE-100 EOD timeseries history
-                    try:
-                        import datetime
-                        print("Requesting KSE-100 historical timeseries from PSX...")
-                        hist_url = "https://dps.psx.com.pk/timeseries/eod/KSE100"
-                        hist_req = urllib.request.Request(hist_url, headers={'User-Agent': 'Mozilla/5.0'})
-                        with urllib.request.urlopen(hist_req, context=ctx) as hist_res:
-                            hist_json = json.loads(hist_res.read().decode('utf-8', errors='ignore'))
-                            raw_history = hist_json.get('data', [])
-                            
-                            history_list = []
-                            for day_data in raw_history[:260]:
-                                if len(day_data) >= 2:
-                                    timestamp = day_data[0]
-                                    close_val = day_data[1]
-                                    date_str = datetime.datetime.fromtimestamp(timestamp).strftime('%Y-%m-%d')
-                                    history_list.append({
-                                        "date": date_str,
-                                        "price": float(close_val)
-                                    })
-                            psx_data["history"] = history_list
-                    except Exception as e_hist:
-                        print(f"Failed to scrape PSX KSE-100 history: {e_hist}")
-                        psx_data["history"] = []
-                else:
-                    print("Could not match KSE100 pattern in PSX html, using default fallbacks.")
+                    print(f"Parsed KMI-30: {scraped_psx['kmi30']['price']} ({scraped_psx['kmi30']['direction']}{scraped_psx['kmi30']['change_points']})")
+                elif psx_data and "kmi30" in psx_data:
+                    scraped_psx["kmi30"] = psx_data["kmi30"]
+
+                try:
+                    print("Requesting KSE-100 historical timeseries from PSX...")
+                    if psx_session is not None:
+                        hist_resp = psx_session.get("https://dps.psx.com.pk/timeseries/eod/KSE100", headers=psx_xhr_headers, timeout=30)
+                        hist_resp.raise_for_status()
+                        hist_raw = hist_resp.text
+                    else:
+                        hist_raw = fetch_url_text("https://dps.psx.com.pk/timeseries/eod/KSE100", extra_headers=psx_xhr_headers)
+                    hist_json = json.loads(hist_raw)
+                    raw_history = hist_json.get('data', [])
+                    history_list = []
+                    for day_data in raw_history[:260]:
+                        if len(day_data) >= 2:
+                            timestamp = day_data[0]
+                            close_val = day_data[1]
+                            date_str = datetime.datetime.fromtimestamp(timestamp).strftime('%Y-%m-%d')
+                            history_list.append({
+                                "date": date_str,
+                                "price": float(close_val)
+                            })
+                    scraped_psx["history"] = history_list if history_list else (psx_data.get("history", []) if psx_data else [])
+                except Exception as e_hist:
+                    print(f"Failed to scrape PSX KSE-100 history: {e_hist}")
+                    scraped_psx["history"] = list(psx_data.get("history", [])) if psx_data else []
+
+                # Ensure parsed as_of trading date is also at the head of history if timeseries lagged
+                as_of_date_part = re.match(r'^([A-Za-z]+\s+\d+,\s+\d{4})', scraped_psx["as_of"])
+                if as_of_date_part:
+                    parsed_as_of = parse_validity_date(as_of_date_part.group(1))
+                    price_float = to_float(scraped_psx["price"])
+                    if parsed_as_of and price_float:
+                        iso_as_of = parsed_as_of.isoformat()
+                        hist = scraped_psx.setdefault("history", [])
+                        if not hist or hist[0].get("date") < iso_as_of:
+                            hist.insert(0, {"date": iso_as_of, "price": price_float})
+
+                psx_data = scraped_psx
+            else:
+                print("Could not match KSE100 pattern in PSX html; keeping existing PSX index data.")
         except Exception as e_psx:
-            print(f"Failed to scrape PSX index: {e_psx}, using default fallbacks.")
+            psx_session = None
+            psx_xhr_headers = {'X-Requested-With': 'XMLHttpRequest', 'Referer': 'https://dps.psx.com.pk/'}
+            print(f"Failed to scrape PSX index: {e_psx}; keeping existing PSX index data.")
 
         # 3.6 Scrape top performers (gainers/losers/active) from PSX
         psx_performers = {}
         try:
             print("Requesting top active/gainers/losers from PSX portal...")
-            perf_url = "https://dps.psx.com.pk/performers"
-            perf_req = urllib.request.Request(perf_url, headers={
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
-                'Accept': 'application/json, text/javascript, */*; q=0.01',
-                'X-Requested-With': 'XMLHttpRequest'
-            })
-            with urllib.request.urlopen(perf_req, context=ctx) as response:
-                perf_html = response.read().decode('utf-8', errors='ignore')
-                
+            if psx_session is not None:
+                perf_resp = psx_session.get("https://dps.psx.com.pk/performers", headers=psx_xhr_headers, timeout=30)
+                perf_resp.raise_for_status()
+                perf_html = perf_resp.text
+            else:
+                perf_html = fetch_url_text("https://dps.psx.com.pk/performers", extra_headers=psx_xhr_headers)
+
             sections = re.split(r'<div>\s*<h3 class="marketPerf__heading">', perf_html)
             for s in sections:
                 if not s.strip():
@@ -663,40 +756,40 @@ def main():
                     continue
                 title = title_match.group(1).strip()
                 key = "active" if "ACTIVE" in title else ("gainers" if "ADVANCERS" in title else "losers")
-                
+
                 row_pattern = r'<tr>\s*<td class="nowrap"><a class="tbl__symbol" href="/(?:company|etf)/([^"]*)" data-tippy="([^"]*)"><strong>.*?</strong></a>.*?</td>\s*<td class="right">([\d,.]+)</td>\s*<td class="nowrap right change__text--([^"]+)">.*? ([-+0-9,.]+)<span[^>]*>\s*\(([^)]+)\)</span></td>\s*<td class="right">([\d,.]+)</td>\s*</tr>'
                 rows = re.findall(row_pattern, s, re.DOTALL | re.IGNORECASE)
-                
+
                 psx_performers[key] = []
                 for r in rows:
                     symbol, name, price, change_class, change, pct, vol = r
                     psx_performers[key].append({
-                        "symbol": symbol,
-                        "name": name,
-                        "price": price,
+                        "symbol": clean_value(symbol),
+                        "name": clean_value(name),
+                        "price": clean_value(price),
                         "direction": "+" if "pos" in change_class else ("-" if "neg" in change_class else "noc"),
-                        "change": change,
-                        "percent": pct,
-                        "volume": vol
+                        "change": clean_value(change),
+                        "percent": clean_value(pct),
+                        "volume": clean_value(vol)
                     })
             print(f"Scraped {len(psx_performers.get('gainers', []))} gainers, {len(psx_performers.get('losers', []))} losers, and {len(psx_performers.get('active', []))} active stocks from PSX.")
         except Exception as e_perf:
             print(f"Failed to scrape PSX performers: {e_perf}")
 
-        # 3.5 Load existing database to preserve historical dividends
+        # 3.7 Load existing database to preserve historical dividends & any newer AMC-verified NAVs
         existing_dividends = {}
-        out_dir = "/Users/syed/.gemini/antigravity/scratch/pk-mutual-funds-tracker/data"
+        existing_by_name = {}
         existing_data_path = os.path.join(out_dir, "mufap_data.json")
         if os.path.exists(existing_data_path):
             try:
                 with open(existing_data_path, 'r', encoding='utf-8') as f_old:
                     old_data = json.load(f_old)
                     for item in old_data:
+                        if 'fund_name' in item:
+                            existing_by_name[item['fund_name']] = item
                         if 'fund_name' in item and 'dividends' in item:
-                            # Clean out any old incorrect entries that had dates as numbers (today's NAV values)
                             cleaned_divs = []
                             for d in item['dividends']:
-                                # If date is a digit/decimal string, discard it
                                 date_val = str(d.get('date', '')).replace('.', '').strip()
                                 if date_val and not date_val.isdigit():
                                     cleaned_divs.append(d)
@@ -756,82 +849,79 @@ def main():
                 matched += 1
             
             fund['dividends'] = hist_list[:12] # Limit to last 12 payouts
+
+            # Preserve newer direct AMC-verified NAV if MUFAP table lags behind
+            prev_item = existing_by_name.get(name)
+            if prev_item:
+                prev_dt = parse_validity_date(prev_item.get('validity_date', ''))
+                new_dt = parse_validity_date(fund.get('validity_date', ''))
+                if prev_dt and (new_dt is None or prev_dt > new_dt):
+                    fund['validity_date'] = prev_item['validity_date']
+                    fund['nav'] = prev_item.get('nav', fund['nav'])
+                    fund['repurchase'] = prev_item.get('repurchase', fund['repurchase'])
+                    fund['offer'] = prev_item.get('offer', fund['offer'])
             
         print(f"Processed dividend data: merged updates for {matched} funds.")
 
         # 4. Save to json
-        out_dir = "/Users/syed/.gemini/antigravity/scratch/pk-mutual-funds-tracker/data"
         os.makedirs(out_dir, exist_ok=True)
         
-        # 4.1 Update NAV archive
-        update_nav_archive(final_funds, out_dir)
-        
-        # 4.2 Scrape all stock prices and save to psx_prices.json
+        # 4.1 Scrape stock prices and save PSX files only when non-empty
         psx_prices = scrape_psx_market_watch()
-        psx_prices_path = os.path.join(out_dir, "psx_prices.json")
-        with open(psx_prices_path, 'w', encoding='utf-8') as f_prices:
-            json.dump(psx_prices, f_prices, indent=2, ensure_ascii=False)
-        
-        psx_perf_path = os.path.join(out_dir, "psx_performers.json")
-        with open(psx_perf_path, 'w', encoding='utf-8') as f_perf:
-            json.dump(psx_performers, f_perf, indent=2, ensure_ascii=False)
-            
-        psx_out_path = os.path.join(out_dir, "psx_index.json")
-        with open(psx_out_path, 'w', encoding='utf-8') as f_psx:
-            json.dump(psx_data, f_psx, indent=2, ensure_ascii=False)
+        if psx_prices:
+            psx_prices_path = os.path.join(out_dir, "psx_prices.json")
+            with open(psx_prices_path, 'w', encoding='utf-8') as f_prices:
+                json.dump(strip_unsafe_markup(psx_prices), f_prices, indent=2, ensure_ascii=False)
+                f_prices.write("\n")
+
+        if psx_performers and any(psx_performers.values()):
+            psx_perf_path = os.path.join(out_dir, "psx_performers.json")
+            with open(psx_perf_path, 'w', encoding='utf-8') as f_perf:
+                json.dump(strip_unsafe_markup(psx_performers), f_perf, indent=2, ensure_ascii=False)
+                f_perf.write("\n")
+
+        if psx_data:
+            with open(psx_out_path, 'w', encoding='utf-8') as f_psx:
+                json.dump(strip_unsafe_markup(psx_data), f_psx, indent=2, ensure_ascii=False)
+                f_psx.write("\n")
             
         # Database Safety Guard: Never overwrite master database if scraped total is less than 400 funds
         if len(final_funds) < 400:
             print(f"SAFETY GUARD: Scraped only {len(final_funds)} funds (expected 400+). Skipping file overwrite to protect database integrity.")
-            return
+            return 1
+
+        # 4.2 Update NAV archive & master fund database
+        update_nav_archive(final_funds, out_dir)
 
         out_path = os.path.join(out_dir, "mufap_data.json")
         with open(out_path, 'w', encoding='utf-8') as f:
-            json.dump(final_funds, f, indent=2, ensure_ascii=False)
+            json.dump(strip_unsafe_markup(final_funds), f, indent=2, ensure_ascii=False)
+            f.write("\n")
             
         print(f"Scrape and scoring complete! Saved {len(final_funds)} scored funds to {out_path}")
         
-        # Auto-deploy database changes to GitHub Pages
-        push_data_to_github(out_dir)
+        if push:
+            push_data_to_github(out_dir)
+        return 0
         
     except Exception as e:
-        print(f"Error executing scraper script: {e}")
+        print(f"Error executing scraper script: {e}", file=sys.stderr)
+        return 1
     finally:
-        close_safari_cleanup()
+        close_browser_cleanup()
 
-def close_safari_cleanup():
-    import subprocess
-    print("Closing Safari scraper document/tab...")
-    script = '''
-    tell application "Safari"
-        if exists document 1 then
-            close document 1
-        end if
-    end tell
-    '''
-    try:
-        subprocess.run(['osascript', '-e', script], capture_output=True)
-    except Exception as e:
-        print(f"Warning: Failed to close Safari document: {e}")
 
 def push_data_to_github(out_dir):
-    import subprocess
     print("Auto-deploying updated database to GitHub Pages...")
     try:
         project_root = os.path.dirname(out_dir)
-        # Check if there are changes in the data/ directory
         status_res = subprocess.run(["git", "status", "--porcelain", "data/"], cwd=project_root, capture_output=True, text=True)
         if not status_res.stdout.strip():
             print("No database changes detected. Skipping GitHub push.")
             return
 
-        # Stage data JSON files
         subprocess.run(["git", "add", "data/mufap_data.json", "data/psx_index.json", "data/psx_performers.json", "data/psx_prices.json", "data/nav_archive.json"], cwd=project_root, check=True)
-        
-        # Commit
         subprocess.run(["git", "commit", "-m", "chore: Auto-update mutual fund database (MUFAP & PSX)"], cwd=project_root, check=True)
-        
-        # Push to default branch (main)
         subprocess.run(["git", "push", "origin", "main"], cwd=project_root, check=True)
         print("Successfully pushed database updates to GitHub!")
     except Exception as e:
@@ -839,4 +929,7 @@ def push_data_to_github(out_dir):
 
 
 if __name__ == "__main__":
-    main()
+    arg_parser = argparse.ArgumentParser()
+    arg_parser.add_argument("--no-push", action="store_true", help="scrape and write data files without running git commit/push")
+    cli_args = arg_parser.parse_args()
+    raise SystemExit(main(push=not cli_args.no_push))

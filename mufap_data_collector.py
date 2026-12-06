@@ -335,7 +335,7 @@ def update_nav_archive(funds, out_dir):
         archive[name] = entries[-400:]
 
     with open(archive_path, 'w', encoding='utf-8') as f:
-        json.dump(strip_unsafe_markup(archive), f, indent=2, ensure_ascii=False)
+        json.dump(strip_unsafe_markup(archive), f, separators=(',', ':'), ensure_ascii=False)
         f.write("\n")
     print(f"NAV archive updated for {len(archive)} funds.")
 

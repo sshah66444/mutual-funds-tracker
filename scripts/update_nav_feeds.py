@@ -215,7 +215,7 @@ def update_files(observations: list[Observation], dry_run: bool) -> bool:
 
     # Serialize first so malformed data can never partially replace one file.
     funds_text = json.dumps(new_funds, indent=2, ensure_ascii=False) + "\n"
-    archive_text = json.dumps(new_archive, indent=2, ensure_ascii=False) + "\n"
+    archive_text = json.dumps(new_archive, separators=(",", ":"), ensure_ascii=False) + "\n"
     json.loads(funds_text)
     json.loads(archive_text)
 

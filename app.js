@@ -259,6 +259,7 @@ async function loadData() {
         // Update Live vs Offline feed badge
         const latestDateEl = document.getElementById('data-update-date');
         setDataFeedStatus(dataSource, latestDateEl ? latestDateEl.textContent.trim() : '');
+        renderImpliedNavCards();
         
     } catch (error) {
         console.error("Error loading data:", error);
@@ -1550,6 +1551,23 @@ window.showFundDetails = function(fundName) {
         return str;
     }
 
+    const modalImpliedBanner = document.getElementById('modal-implied-nav-banner');
+    if (modalImpliedBanner) {
+        const est = computeImpliedNavEstimate(fund, psxIndexData);
+        if (est && fund.major_category === 'Stock') {
+            const sign = est.estChangePct >= 0 ? '+' : '';
+            const color = est.estChangePct >= 0 ? 'var(--accent-green)' : 'var(--accent-red)';
+            document.getElementById('modal-implied-nav-val').textContent = `Rs. ${est.impliedNav.toFixed(4)}`;
+            const chgEl = document.getElementById('modal-implied-nav-chg');
+            chgEl.textContent = `${sign}${est.estChangeAmt.toFixed(4)} (${sign}${est.estChangePct.toFixed(2)}%)`;
+            chgEl.style.color = color;
+            document.getElementById('modal-implied-nav-sub').textContent = `Based on ${est.benchmarkLabel} (${est.benchmarkMoveStr}) · β ${est.beta} vs Official Rs. ${est.officialNav.toFixed(4)} (${fund.validity_date || 'Latest'})`;
+            modalImpliedBanner.style.display = 'block';
+        } else {
+            modalImpliedBanner.style.display = 'none';
+        }
+    }
+
     // --- Last 5 Business Days Official NAVs Table ---
     const recentSection = document.getElementById('modal-recent-days-section');
     const recentTbody = document.getElementById('modal-recent-days-tbody');
@@ -1827,6 +1845,90 @@ function updateTranchePlanner() {
     }
 }
 
+function parseSignedPercent(rawStr) {
+    if (!rawStr) return null;
+    const cleaned = String(rawStr).replace(/[%+,]/g, '').trim();
+    const val = parseFloat(cleaned);
+    return Number.isFinite(val) ? val : null;
+}
+
+function computeImpliedNavEstimate(fund, psxData) {
+    if (!fund || !psxData) return null;
+    const officialNav = parseFloat(fund.nav);
+    if (!Number.isFinite(officialNav) || officialNav <= 0) return null;
+
+    const useKmi = Boolean(fund.is_shariah) && psxData.kmi30;
+    const bench = useKmi ? psxData.kmi30 : psxData;
+    const benchLabel = useKmi ? 'KMI-30' : 'KSE-100';
+    const benchMovePct = parseSignedPercent(bench.change_percent);
+    if (benchMovePct === null) return null;
+
+    let beta = 0.90;
+    if (fund.fund_name === 'Al Ameen Shariah Stock Fund') beta = 0.92;
+    else if (fund.fund_name === 'Alhamra Islamic Stock Fund') beta = 0.95;
+
+    const estChangePct = benchMovePct * beta;
+    const impliedNav = officialNav * (1 + estChangePct / 100);
+    return {
+        officialNav,
+        impliedNav,
+        estChangeAmt: impliedNav - officialNav,
+        estChangePct,
+        beta,
+        benchmarkLabel: benchLabel,
+        benchmarkPrice: bench.price || '--',
+        benchmarkMoveStr: `${benchMovePct >= 0 ? '+' : ''}${benchMovePct.toFixed(2)}%`,
+        asOf: bench.as_of || psxData.as_of || ''
+    };
+}
+
+function renderImpliedNavCards() {
+    const section = document.getElementById('implied-nav-section');
+    const grid = document.getElementById('implied-nav-grid');
+    const badge = document.getElementById('implied-nav-kmi-badge');
+    if (!section || !grid || !fundsData.length || !psxIndexData) return;
+
+    const targets = [
+        { name: 'Al Ameen Shariah Stock Fund', code: 'ASSF', amcShort: 'UBL Funds' },
+        { name: 'Alhamra Islamic Stock Fund', code: 'MCB AISF', amcShort: 'MCB Funds' }
+    ];
+
+    const cardsHtml = targets.map(t => {
+        const fund = fundsData.find(f => f.fund_name === t.name);
+        if (!fund) return '';
+        const est = computeImpliedNavEstimate(fund, psxIndexData);
+        if (!est) return '';
+        const sign = est.estChangePct >= 0 ? '+' : '';
+        const color = est.estChangePct >= 0 ? 'var(--accent-green)' : 'var(--accent-red)';
+        return `
+            <div onclick="openFundModal('${t.name.replace(/'/g, "\\'")}')" style="cursor:pointer; padding: 14px; background: rgba(255,255,255,0.03); border: 1px solid var(--border-color); border-radius: 10px;">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <strong style="font-size:0.9rem; color:var(--text-primary);">${t.code}</strong>
+                    <span style="font-size:0.78rem; font-weight:700; color:${color};">${sign}${est.estChangePct.toFixed(2)}%</span>
+                </div>
+                <div style="font-size:0.72rem; color:var(--text-muted); margin-top:2px;">${t.amcShort} · β ${est.beta}</div>
+                <div style="margin-top:8px; font-size:0.68rem; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:var(--accent-green);">Est. Today (Implied)</div>
+                <div style="font-size:1.2rem; font-weight:800; color:var(--text-primary); margin-top:2px;">Rs. ${est.impliedNav.toFixed(4)}</div>
+                <div style="font-size:0.72rem; color:var(--text-secondary); margin-top:4px;">Official: Rs. ${est.officialNav.toFixed(4)} (${fund.validity_date || 'Latest'})</div>
+            </div>
+        `;
+    }).filter(Boolean).join('');
+
+    if (!cardsHtml) {
+        section.style.display = 'none';
+        return;
+    }
+
+    if (badge && psxIndexData.kmi30) {
+        const kmiPct = parseSignedPercent(psxIndexData.kmi30.change_percent);
+        const kmiColor = kmiPct !== null && kmiPct >= 0 ? 'var(--accent-green)' : 'var(--accent-red)';
+        badge.innerHTML = `KMI-30: <span style="color:${kmiColor};">${psxIndexData.kmi30.price} (${psxIndexData.kmi30.change_percent})</span> · ${psxIndexData.kmi30.as_of || psxIndexData.as_of || ''}`;
+    }
+
+    grid.innerHTML = cardsHtml;
+    section.style.display = 'block';
+}
+
 function updateKSE100Card(psxData) {
     if (!psxData) return;
     const priceEl = document.getElementById('kse100-price');
@@ -1867,6 +1969,7 @@ function updateKSE100Card(psxData) {
     }
     banner.style.display = 'flex';
     updateTranchePlanner();
+    renderImpliedNavCards();
 
     // Populate KSE-100 7-Day Performance Trend
     const historyListEl = document.getElementById('kse100-weekly-list');

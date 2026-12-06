@@ -196,6 +196,23 @@
                         <p class="entry-planner-note" id="planner-note">Waiting for market history…</p>
                     </div>
 
+                    <!-- Live Implied Today's NAV (ASSF & MCB AISF) -->
+                    <div class="category-block" style="margin-top: 20px; display: none;" id="implied-nav-section">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 6px;">
+                            <h3 style="margin: 0; font-size: 0.95rem; color: var(--text-primary);">
+                                <i class="fa-solid fa-bolt" style="color: var(--accent-green); margin-right: 6px;"></i>
+                                Estimated Today's NAV (Market Indication)
+                            </h3>
+                            <span id="implied-nav-kmi-badge" style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 600;">KMI-30: --</span>
+                        </div>
+                        <div id="implied-nav-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;">
+                            <!-- JS Populated ASSF & MCB AISF cards -->
+                        </div>
+                        <p style="margin: 10px 0 0 0; font-size: 0.72rem; color: var(--text-muted);">
+                            *Indication = Last Official NAV × (1 + KMI-30 move × β). Actual evening MUFAP/AMC NAV may differ.
+                        </p>
+                    </div>
+
                     <!-- KSE-100 Index 7-Day Performance Trend -->
                     <div class="category-block" style="margin-top: 20px;" id="kse100-weekly-trend-block">
                         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
@@ -884,6 +901,22 @@
                         <canvas id="modal-performance-chart"></canvas>
                     </div>
                      <p class="chart-note" id="modal-chart-note">*Projected growth using trailing annualized returns. Years 4–5 use 3-year CAGR.</p>
+
+                     <!-- Estimated Today's NAV Banner (Equity Funds) -->
+                     <div id="modal-implied-nav-banner" style="display: none; margin-top: 16px; padding: 12px 14px; background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.28); border-radius: 8px;">
+                         <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;">
+                             <div>
+                                 <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent-green);">
+                                     <i class="fa-solid fa-bolt"></i> Estimated Today's NAV (Market Indication)
+                                 </div>
+                                 <div id="modal-implied-nav-sub" style="font-size: 0.75rem; color: var(--text-secondary); margin-top: 2px;">--</div>
+                             </div>
+                             <div style="text-align: right;">
+                                 <div id="modal-implied-nav-val" style="font-size: 1.1rem; font-weight: 800; color: var(--text-primary);">--</div>
+                                 <div id="modal-implied-nav-chg" style="font-size: 0.78rem; font-weight: 700;">--</div>
+                             </div>
+                         </div>
+                     </div>
 
                      <!-- Last 10 Business Days Official NAVs Section -->
                      <div id="modal-recent-days-section" style="margin-top: 20px; padding: 14px; background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-color); border-radius: 8px;">

@@ -18,6 +18,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setupTabNavigation();
     setupGuideNavigation();
     setupEventHandlers();
+    setInterval(fetchLivePsxIntraday, 60000);
 });
 
 // URLs configuration for Offline-first Fetch
@@ -260,6 +261,7 @@ async function loadData() {
         const latestDateEl = document.getElementById('data-update-date');
         setDataFeedStatus(dataSource, latestDateEl ? latestDateEl.textContent.trim() : '');
         renderImpliedNavCards();
+        await fetchLivePsxIntraday();
         
     } catch (error) {
         console.error("Error loading data:", error);
@@ -1842,6 +1844,26 @@ function updateTranchePlanner() {
         const context = marketEntryAnalysis ? ` Market context: ${marketEntryAnalysis.label}.` : '';
         noteEl.textContent = `${schedule}${context}${result.warning ? ` ${result.warning}` : ''}`;
         noteEl.classList.toggle('warning', Boolean(result.warning));
+    }
+}
+
+async function fetchLivePsxIntraday() {
+    try {
+        const res = await fetch(`./api/live-psx?_cb=${Date.now()}`, { cache: 'no-store' });
+        if (!res.ok) return;
+        const live = await safeJson(res);
+        if (!live || !live.price) return;
+        psxIndexData = Object.assign({}, psxIndexData || {}, {
+            price: live.price,
+            direction: live.direction,
+            change_points: live.change_points,
+            change_percent: live.change_percent,
+            as_of: live.as_of,
+            kmi30: live.kmi30 || (psxIndexData && psxIndexData.kmi30)
+        });
+        updateKSE100Card(psxIndexData);
+    } catch (_) {
+        // Ignore on web/desktop where native /api/live-psx is not present
     }
 }
 

@@ -11,6 +11,10 @@ import android.webkit.WebView
 import androidx.activity.ComponentActivity
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
+import org.json.JSONObject
+import java.io.ByteArrayInputStream
+import java.net.HttpURLConnection
+import java.net.URL
 
 class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
@@ -34,6 +38,9 @@ class MainActivity : ComponentActivity() {
                     view: WebView,
                     request: WebResourceRequest
                 ): WebResourceResponse? {
+                    if (request.url.host == "appassets.androidplatform.net" && request.url.path == "/api/live-psx") {
+                        return handleLivePsxRequest()
+                    }
                     return assetLoader.shouldInterceptRequest(request.url)
                 }
 
@@ -42,7 +49,11 @@ class MainActivity : ComponentActivity() {
                     view: WebView,
                     url: String
                 ): WebResourceResponse? {
-                    return assetLoader.shouldInterceptRequest(Uri.parse(url))
+                    val uri = Uri.parse(url)
+                    if (uri.host == "appassets.androidplatform.net" && uri.path == "/api/live-psx") {
+                        return handleLivePsxRequest()
+                    }
+                    return assetLoader.shouldInterceptRequest(uri)
                 }
             }
             
@@ -57,6 +68,58 @@ class MainActivity : ComponentActivity() {
         
         setContentView(webView)
         webView.loadUrl("https://appassets.androidplatform.net/assets/index.html")
+    }
+
+    private fun handleLivePsxRequest(): WebResourceResponse {
+        val headers = mapOf("Cache-Control" to "no-store")
+        return try {
+            val conn = (URL("https://dps.psx.com.pk/").openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10_000
+                readTimeout = 10_000
+                useCaches = false
+                setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36")
+            }
+            val html = try {
+                if (conn.responseCode in 200..299) {
+                    conn.inputStream.bufferedReader().use { it.readText() }
+                } else ""
+            } finally {
+                conn.disconnect()
+            }
+            val kse = parsePsxIndex(html, "KSE100")
+            val kmi = parsePsxIndex(html, "KMI30")
+            if (kse == null) {
+                WebResourceResponse("application/json", "utf-8", 502, "Bad Gateway", headers, ByteArrayInputStream("{\"error\":\"unavailable\"}".toByteArray()))
+            } else {
+                val root = JSONObject().apply {
+                    put("price", kse.getString("price"))
+                    put("direction", kse.getString("direction"))
+                    put("change_points", kse.getString("change_points"))
+                    put("change_percent", kse.getString("change_percent"))
+                    put("as_of", kse.getString("as_of"))
+                    if (kmi != null) put("kmi30", kmi)
+                }
+                WebResourceResponse("application/json", "utf-8", 200, "OK", headers, ByteArrayInputStream(root.toString().toByteArray(Charsets.UTF_8)))
+            }
+        } catch (_: Exception) {
+            WebResourceResponse("application/json", "utf-8", 502, "Bad Gateway", headers, ByteArrayInputStream("{\"error\":\"network\"}".toByteArray()))
+        }
+    }
+
+    private fun parsePsxIndex(html: String, dataName: String): JSONObject? {
+        if (html.isBlank()) return null
+        val regex = Regex(
+            """data-name="$dataName"[^>]*>\s*<h1 class="marketIndices__price">([\d,]+\.\d+)<span class="marketIndices__change\s+([a-zA-Z\-_0-9]+)">.*?([\d,]+\.\d+)\s*\(([^)]+)\)</span></h1>\s*<div class="marketIndices__date">As of\s+([^<]+)</div>""",
+            setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)
+        )
+        val m = regex.find(html) ?: return null
+        return JSONObject().apply {
+            put("price", m.groupValues[1].trim())
+            put("direction", if (m.groupValues[2].contains("pos", ignoreCase = true)) "+" else "-")
+            put("change_points", m.groupValues[3].trim())
+            put("change_percent", m.groupValues[4].trim())
+            put("as_of", m.groupValues[5].trim())
+        }
     }
 
     override fun onBackPressed() {

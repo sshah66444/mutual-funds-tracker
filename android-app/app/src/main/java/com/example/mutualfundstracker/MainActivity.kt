@@ -38,7 +38,9 @@ class MainActivity : ComponentActivity() {
                     view: WebView,
                     request: WebResourceRequest
                 ): WebResourceResponse? {
-                    if (request.url.host == "appassets.androidplatform.net" && request.url.path == "/api/live-psx") {
+                    if (request.url.host == "appassets.androidplatform.net" &&
+                        request.url.path?.endsWith("/api/live-psx") == true
+                    ) {
                         return handleLivePsxRequest()
                     }
                     return assetLoader.shouldInterceptRequest(request.url)
@@ -50,7 +52,9 @@ class MainActivity : ComponentActivity() {
                     url: String
                 ): WebResourceResponse? {
                     val uri = Uri.parse(url)
-                    if (uri.host == "appassets.androidplatform.net" && uri.path == "/api/live-psx") {
+                    if (uri.host == "appassets.androidplatform.net" &&
+                        uri.path?.endsWith("/api/live-psx") == true
+                    ) {
                         return handleLivePsxRequest()
                     }
                     return assetLoader.shouldInterceptRequest(uri)

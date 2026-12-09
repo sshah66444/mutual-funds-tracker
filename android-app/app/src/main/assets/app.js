@@ -1861,7 +1861,7 @@ function updateTranchePlanner() {
 
 async function fetchLivePsxIntraday() {
     try {
-        const res = await fetch(`./api/live-psx?_cb=${Date.now()}`, { cache: 'no-store' });
+        const res = await fetch(`/api/live-psx?_cb=${Date.now()}`, { cache: 'no-store' });
         if (!res.ok) return;
         const live = await safeJson(res);
         if (!live || !live.price) return;

@@ -524,9 +524,21 @@ function updateGlobalStats() {
     document.getElementById('islamic-funds-count').innerText = shariahFunds.toLocaleString();
     document.getElementById('amc-count').innerText = uniqueAMCs.length;
 
-    // Get date from first few entries
+    // Use the dominant (most common) validity_date across funds rather than just index 0
     if (fundsData.length > 0) {
-        document.getElementById('data-update-date').innerText = fundsData[0].validity_date;
+        const counts = {};
+        let bestDate = fundsData[0].validity_date;
+        let bestCount = 0;
+        fundsData.forEach(f => {
+            const d = f.validity_date;
+            if (!d || d === 'N/A') return;
+            counts[d] = (counts[d] || 0) + 1;
+            if (counts[d] > bestCount) {
+                bestCount = counts[d];
+                bestDate = d;
+            }
+        });
+        document.getElementById('data-update-date').innerText = bestDate;
     }
 
     // Average money market yield

@@ -1,278 +1,278 @@
 {
   "active": [
     {
-      "symbol": "WTL",
-      "name": "Worldcall Telecom Limited",
-      "price": "1.20",
+      "symbol": "ZALR",
+      "name": "Zarea Limited Right",
+      "price": "0.24",
+      "direction": "-",
+      "change": "-0.66",
+      "percent": "-73.33%",
+      "volume": "49,531,913"
+    },
+    {
+      "symbol": "CSIL",
+      "name": "Crescent Star Insurance Limited",
+      "price": "6.39",
       "direction": "+",
-      "change": "0.04",
-      "percent": "3.45%",
-      "volume": "45,222,690"
+      "change": "0.79",
+      "percent": "14.11%",
+      "volume": "42,113,078"
     },
     {
-      "symbol": "MLCF",
-      "name": "Maple Leaf Cement Factory Limited",
-      "price": "100.94",
+      "symbol": "TPLL",
+      "name": "TPL Life Insurance Limited",
+      "price": "17.46",
       "direction": "-",
-      "change": "-6.65",
-      "percent": "-6.18%",
-      "volume": "39,480,238"
+      "change": "-0.78",
+      "percent": "-4.28%",
+      "volume": "30,250,201"
     },
     {
-      "symbol": "FCCL",
-      "name": "Fauji Cement Company Limited",
-      "price": "58.32",
+      "symbol": "BAPL",
+      "name": "Bawany Air Products Limited",
+      "price": "8.66",
       "direction": "-",
-      "change": "-3.33",
-      "percent": "-5.40%",
-      "volume": "32,521,010"
+      "change": "-1.00",
+      "percent": "-10.35%",
+      "volume": "24,441,630"
     },
     {
       "symbol": "CNERGY",
       "name": "Cnergyico PK  Limited",
-      "price": "11.50",
+      "price": "11.63",
       "direction": "+",
-      "change": "0.25",
-      "percent": "2.22%",
-      "volume": "27,692,375"
-    },
-    {
-      "symbol": "LSECL",
-      "name": "LSE Capital Limited.",
-      "price": "7.01",
-      "direction": "+",
-      "change": "0.46",
-      "percent": "7.02%",
-      "volume": "15,486,842"
-    },
-    {
-      "symbol": "MERIT",
-      "name": "Merit Packaging Limited",
-      "price": "10.08",
-      "direction": "+",
-      "change": "0.80",
-      "percent": "8.62%",
-      "volume": "10,586,059"
-    },
-    {
-      "symbol": "BOP",
-      "name": "The Bank of Punjab",
-      "price": "30.47",
-      "direction": "+",
-      "change": "0.37",
-      "percent": "1.23%",
-      "volume": "10,191,660"
-    },
-    {
-      "symbol": "LSEFSL",
-      "name": "LSE Financial Services Limited.",
-      "price": "3.16",
-      "direction": "-",
-      "change": "-0.03",
-      "percent": "-0.94%",
-      "volume": "9,951,748"
-    },
-    {
-      "symbol": "STL",
-      "name": "Supernet Technologies Limited",
-      "price": "24.18",
-      "direction": "+",
-      "change": "0.60",
-      "percent": "2.55%",
-      "volume": "9,412,393"
+      "change": "0.02",
+      "percent": "0.17%",
+      "volume": "16,289,425"
     },
     {
       "symbol": "KEL",
       "name": "K-Electric Limited",
-      "price": "5.76",
+      "price": "5.90",
+      "direction": "+",
+      "change": "0.09",
+      "percent": "1.55%",
+      "volume": "14,451,338"
+    },
+    {
+      "symbol": "NGLEL",
+      "name": "Ningbo Green Light Energy Limited",
+      "price": "14.26",
+      "direction": "+",
+      "change": "0.71",
+      "percent": "5.24%",
+      "volume": "13,307,606"
+    },
+    {
+      "symbol": "WTL",
+      "name": "Worldcall Telecom Limited",
+      "price": "1.16",
       "direction": "-",
-      "change": "-0.06",
-      "percent": "-1.03%",
-      "volume": "9,113,577"
-    }
-  ],
-  "gainers": [
-    {
-      "symbol": "QUET",
-      "name": "Quetta Textile Mills Limited",
-      "price": "18.22",
-      "direction": "+",
-      "change": "1.66",
-      "percent": "10.02%",
-      "volume": "62,253"
-    },
-    {
-      "symbol": "DWAE",
-      "name": "Dewan Automotive Engineering Limited",
-      "price": "25.37",
-      "direction": "+",
-      "change": "2.31",
-      "percent": "10.02%",
-      "volume": "264,497"
-    },
-    {
-      "symbol": "KSTM",
-      "name": "Khalid Siraj Textile Mills Limited",
-      "price": "19.55",
-      "direction": "+",
-      "change": "1.78",
-      "percent": "10.02%",
-      "volume": "200,690"
-    },
-    {
-      "symbol": "FTMM",
-      "name": "First Treet Manufacturing Modaraba",
-      "price": "26.69",
-      "direction": "+",
-      "change": "2.43",
-      "percent": "10.02%",
-      "volume": "189,200"
-    },
-    {
-      "symbol": "ICCI",
-      "name": "ICC Industries Limited",
-      "price": "29.23",
-      "direction": "+",
-      "change": "2.66",
-      "percent": "10.01%",
-      "volume": "49,932"
-    },
-    {
-      "symbol": "DSIL",
-      "name": "D.S. Industries Limited",
-      "price": "53.85",
-      "direction": "+",
-      "change": "4.90",
-      "percent": "10.01%",
-      "volume": "1,155,383"
-    },
-    {
-      "symbol": "BELA",
-      "name": "Bela Automotives Limited",
-      "price": "96.64",
-      "direction": "+",
-      "change": "8.79",
-      "percent": "10.01%",
-      "volume": "27,376"
-    },
-    {
-      "symbol": "SAIF",
-      "name": "Saif Textile Mills Limited",
-      "price": "55.19",
-      "direction": "+",
-      "change": "5.02",
-      "percent": "10.01%",
-      "volume": "1,795,702"
-    },
-    {
-      "symbol": "SUHJ",
-      "name": "Suhail Jute Mills Limited",
-      "price": "236.40",
-      "direction": "+",
-      "change": "21.49",
-      "percent": "10.00%",
-      "volume": "8,457"
-    },
-    {
-      "symbol": "LEUL",
-      "name": "Leather Up Limited",
-      "price": "176.47",
-      "direction": "+",
-      "change": "16.04",
-      "percent": "10.00%",
-      "volume": "319,803"
-    }
-  ],
-  "losers": [
-    {
-      "symbol": "UVICR1",
-      "name": "The Universal Insurance Co. Ltd Right",
-      "price": "0.68",
-      "direction": "-",
-      "change": "-0.37",
-      "percent": "-35.24%",
-      "volume": "774,775"
-    },
-    {
-      "symbol": "ZALR",
-      "name": "Zarea Limited Right",
-      "price": "1.66",
-      "direction": "-",
-      "change": "-0.25",
-      "percent": "-13.09%",
-      "volume": "7,618,181"
-    },
-    {
-      "symbol": "FCIBL",
-      "name": "First Credit and Investment Bank Limited",
-      "price": "64.22",
-      "direction": "-",
-      "change": "-7.14",
-      "percent": "-10.01%",
-      "volume": "347,718"
-    },
-    {
-      "symbol": "SEL",
-      "name": "Sitara Energy Limited",
-      "price": "32.66",
-      "direction": "-",
-      "change": "-3.63",
-      "percent": "-10.00%",
-      "volume": "336,108"
+      "change": "-0.01",
+      "percent": "-0.85%",
+      "volume": "12,480,377"
     },
     {
       "symbol": "UBL",
       "name": "United Bank Limited",
-      "price": "342.87",
+      "price": "304.33",
       "direction": "-",
-      "change": "-38.10",
-      "percent": "-10.00%",
-      "volume": "1,877,785"
+      "change": "-14.52",
+      "percent": "-4.55%",
+      "volume": "11,854,494"
     },
     {
-      "symbol": "SLYT",
-      "name": "Sally Textile Mills Limited",
-      "price": "28.89",
-      "direction": "-",
-      "change": "-3.21",
-      "percent": "-10.00%",
-      "volume": "19,329"
+      "symbol": "YOUW",
+      "name": "Yousaf Weaving Mills Limited",
+      "price": "7.01",
+      "direction": "+",
+      "change": "0.05",
+      "percent": "0.72%",
+      "volume": "10,061,569"
+    }
+  ],
+  "gainers": [
+    {
+      "symbol": "CSIL",
+      "name": "Crescent Star Insurance Limited",
+      "price": "6.39",
+      "direction": "+",
+      "change": "0.79",
+      "percent": "14.11%",
+      "volume": "42,113,078"
     },
     {
-      "symbol": "PIM",
-      "name": "Popular Islamic Modaraba",
-      "price": "94.82",
+      "symbol": "ARUJ",
+      "name": "Aruj Industries Limited",
+      "price": "17.12",
+      "direction": "+",
+      "change": "1.56",
+      "percent": "10.03%",
+      "volume": "1,107,767"
+    },
+    {
+      "symbol": "MQTM",
+      "name": "Maqbool Textile Mills Limited",
+      "price": "28.78",
+      "direction": "+",
+      "change": "2.62",
+      "percent": "10.02%",
+      "volume": "126,055"
+    },
+    {
+      "symbol": "HUSI",
+      "name": "Husein Industries Limited",
+      "price": "51.11",
+      "direction": "+",
+      "change": "4.65",
+      "percent": "10.01%",
+      "volume": "29,082"
+    },
+    {
+      "symbol": "UBDL",
+      "name": "United Brands Limited",
+      "price": "31.99",
+      "direction": "+",
+      "change": "2.91",
+      "percent": "10.01%",
+      "volume": "283,281"
+    },
+    {
+      "symbol": "EWIC",
+      "name": "East West Insurance Company Limited",
+      "price": "72.68",
+      "direction": "+",
+      "change": "6.61",
+      "percent": "10.01%",
+      "volume": "1,339"
+    },
+    {
+      "symbol": "BELA",
+      "name": "Bela Automotives Limited",
+      "price": "116.01",
+      "direction": "+",
+      "change": "10.55",
+      "percent": "10.00%",
+      "volume": "85,221"
+    },
+    {
+      "symbol": "BCL",
+      "name": "Bolan Castings Limited",
+      "price": "108.43",
+      "direction": "+",
+      "change": "9.86",
+      "percent": "10.00%",
+      "volume": "824,983"
+    },
+    {
+      "symbol": "IDEAL",
+      "name": "Ideal Dynamics Limited",
+      "price": "64.34",
+      "direction": "+",
+      "change": "5.85",
+      "percent": "10.00%",
+      "volume": "25,399"
+    },
+    {
+      "symbol": "LEUL",
+      "name": "Leather Up Limited",
+      "price": "181.57",
+      "direction": "+",
+      "change": "16.51",
+      "percent": "10.00%",
+      "volume": "47,656"
+    }
+  ],
+  "losers": [
+    {
+      "symbol": "ZALR",
+      "name": "Zarea Limited Right",
+      "price": "0.24",
       "direction": "-",
-      "change": "-10.53",
-      "percent": "-9.99%",
-      "volume": "42,614"
+      "change": "-0.66",
+      "percent": "-73.33%",
+      "volume": "49,531,913"
+    },
+    {
+      "symbol": "BAPL",
+      "name": "Bawany Air Products Limited",
+      "price": "8.66",
+      "direction": "-",
+      "change": "-1.00",
+      "percent": "-10.35%",
+      "volume": "24,441,630"
+    },
+    {
+      "symbol": "GRYL",
+      "name": "Grays Leasing Limited",
+      "price": "62.45",
+      "direction": "-",
+      "change": "-6.94",
+      "percent": "-10.00%",
+      "volume": "9,691"
     },
     {
       "symbol": "UCAPM",
       "name": "Unicap Modaraba",
-      "price": "63.86",
+      "price": "51.21",
       "direction": "-",
-      "change": "-7.09",
-      "percent": "-9.99%",
-      "volume": "2,066,188"
+      "change": "-5.69",
+      "percent": "-10.00%",
+      "volume": "5,269,617"
     },
     {
-      "symbol": "TSPL",
-      "name": "Tri-Star Power Limited",
-      "price": "22.01",
+      "symbol": "FPRM",
+      "name": "First Paramount Modaraba",
+      "price": "26.11",
       "direction": "-",
-      "change": "-2.44",
-      "percent": "-9.98%",
-      "volume": "3,732,845"
+      "change": "-2.90",
+      "percent": "-10.00%",
+      "volume": "9,893,410"
     },
     {
-      "symbol": "GEMBCEM",
-      "name": "Burj Clean Energy Modaraba(GEM)",
-      "price": "15.32",
+      "symbol": "DWAE",
+      "name": "Dewan Automotive Engineering Limited",
+      "price": "28.07",
       "direction": "-",
-      "change": "-1.58",
-      "percent": "-9.35%",
-      "volume": "3,097"
+      "change": "-2.78",
+      "percent": "-9.01%",
+      "volume": "164,370"
+    },
+    {
+      "symbol": "GCWLPRS",
+      "name": "Ghani Chemworld Limited(PRS)",
+      "price": "109.16",
+      "direction": "-",
+      "change": "-9.63",
+      "percent": "-8.11%",
+      "volume": "2,262"
+    },
+    {
+      "symbol": "FSWL",
+      "name": "Fateh Sports Wear Limited",
+      "price": "192.53",
+      "direction": "-",
+      "change": "-16.47",
+      "percent": "-7.88%",
+      "volume": "3,681"
+    },
+    {
+      "symbol": "KCL",
+      "name": "Karam Ceramics Limited",
+      "price": "206.83",
+      "direction": "-",
+      "change": "-16.91",
+      "percent": "-7.56%",
+      "volume": "262"
+    },
+    {
+      "symbol": "FCIBL",
+      "name": "First Credit and Investment Bank Limited",
+      "price": "60.47",
+      "direction": "-",
+      "change": "-4.83",
+      "percent": "-7.40%",
+      "volume": "86,061"
     }
   ]
 }

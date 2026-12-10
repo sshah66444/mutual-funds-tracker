@@ -97,6 +97,23 @@
                         </button>
                     </div>
 
+                    <!-- Live Implied Today's NAV (ASSF & MCB AISF) -->
+                    <div class="category-block" style="margin-top: 16px; margin-bottom: 16px; display: none;" id="implied-nav-section">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 6px;">
+                            <h3 style="margin: 0; font-size: 0.95rem; color: var(--text-primary);">
+                                <i class="fa-solid fa-bolt" style="color: var(--accent-green); margin-right: 6px;"></i>
+                                Estimated Today's NAV (Market Indication)
+                            </h3>
+                            <span id="implied-nav-kmi-badge" style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 600;">KMI-30: --</span>
+                        </div>
+                        <div id="implied-nav-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;">
+                            <!-- JS Populated ASSF & MCB AISF cards -->
+                        </div>
+                        <p style="margin: 10px 0 0 0; font-size: 0.72rem; color: var(--text-muted);">
+                            *Live intraday estimate = Last Official MUFAP Close × (1 + KMI-30 live move × β). Official MUFAP/AMC closing NAVs publish each evening after market close.
+                        </p>
+                    </div>
+
                     <div class="metrics-grid">
                         <div class="metric-card">
                             <div class="card-icon blue"><i class="fa-solid fa-building-columns"></i></div>
@@ -130,23 +147,6 @@
                                 <span class="metric-sub" id="kse100-change" style="font-size:0.75rem;">--</span>
                             </div>
                         </div>
-                    </div>
-
-                    <!-- Live Implied Today's NAV (ASSF & MCB AISF) -->
-                    <div class="category-block" style="margin-top: 20px; display: none;" id="implied-nav-section">
-                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 6px;">
-                            <h3 style="margin: 0; font-size: 0.95rem; color: var(--text-primary);">
-                                <i class="fa-solid fa-bolt" style="color: var(--accent-green); margin-right: 6px;"></i>
-                                Estimated Today's NAV (Market Indication)
-                            </h3>
-                            <span id="implied-nav-kmi-badge" style="font-size: 0.75rem; color: var(--text-secondary); font-weight: 600;">KMI-30: --</span>
-                        </div>
-                        <div id="implied-nav-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px;">
-                            <!-- JS Populated ASSF & MCB AISF cards -->
-                        </div>
-                        <p style="margin: 10px 0 0 0; font-size: 0.72rem; color: var(--text-muted);">
-                            *Indication = Last Official NAV × (1 + KMI-30 move × β). Actual evening MUFAP/AMC NAV may differ.
-                        </p>
                     </div>
 
                     <!-- Evidence-based market entry context -->

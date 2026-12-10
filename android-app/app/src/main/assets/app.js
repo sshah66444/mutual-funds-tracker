@@ -11,6 +11,18 @@ let investmentEntries = [];
 let navArchive = {};
 let psxIndexData = null; // KSE-100 history used for market entry context
 let marketEntryAnalysis = null;
+let livePsxState = { status: 'idle', asOf: '', error: '' };
+let latestMufapSource = 'offline';
+let latestMufapDate = '';
+
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
 
 // Initialize App
 document.addEventListener('DOMContentLoaded', () => {
@@ -98,20 +110,34 @@ function refreshAllData() {
 }
 
 function setDataFeedStatus(source, latestDate) {
+    if (source) latestMufapSource = source;
+    if (latestDate !== undefined) latestMufapDate = latestDate;
     const badge = document.getElementById('data-feed-badge');
     const label = document.getElementById('data-feed-label');
     if (!badge || !label) return;
-    if (source === 'live') {
-        label.textContent = latestDate ? `Live Feed · ${latestDate} ↻` : 'Live Data Feed ↻';
+    if (livePsxState.status === 'live' && livePsxState.asOf) {
+        label.textContent = `PSX Live · ${livePsxState.asOf} ↻`;
+        badge.style.opacity = '1';
+        badge.title = latestMufapDate
+            ? `Live PSX intraday (${livePsxState.asOf}) | Last official MUFAP close: ${latestMufapDate}. Tap to refresh.`
+            : 'Tap to refresh data';
+        return;
+    }
+    const effectiveSource = source || latestMufapSource;
+    const effectiveDate = latestDate !== undefined ? latestDate : latestMufapDate;
+    if (effectiveSource === 'live') {
+        label.textContent = effectiveDate ? `Live Feed · ${effectiveDate} ↻` : 'Live Data Feed ↻';
         badge.style.opacity = '1';
     } else {
-        label.textContent = latestDate ? `Offline Snapshot · ${latestDate} ↻` : 'Offline Snapshot ↻';
+        label.textContent = effectiveDate ? `Offline Snapshot · ${effectiveDate} ↻` : 'Offline Snapshot ↻';
         badge.style.opacity = '0.85';
     }
+    badge.title = 'Tap to refresh data';
 }
 
 // Load JSON Data with Offline-First & Cache Strategy
 async function loadData() {
+    const livePsxPromise = fetchLivePsxIntraday();
     try {
         let mufapLoaded = false;
         let dataSource = 'offline';
@@ -183,13 +209,28 @@ async function loadData() {
         psxData = loadFromCache('psx');
     }
     if (psxData) {
-        psxIndexData = psxData;
+        if (livePsxState.status === 'live' && psxIndexData && psxIndexData.price) {
+            psxIndexData = Object.assign({}, psxData, psxIndexData, {
+                history: psxData.history || psxIndexData.history,
+                kmi30: psxIndexData.kmi30 || psxData.kmi30
+            });
+        } else {
+            psxIndexData = psxData;
+        }
         updateKSE100Card(psxIndexData);
     } else {
         try {
             const fallback = await fetch('./data/psx_index.json');
             if (fallback.ok) {
-                psxIndexData = await fallback.json();
+                const fallbackPsx = await fallback.json();
+                if (livePsxState.status === 'live' && psxIndexData && psxIndexData.price) {
+                    psxIndexData = Object.assign({}, fallbackPsx, psxIndexData, {
+                        history: fallbackPsx.history || psxIndexData.history,
+                        kmi30: psxIndexData.kmi30 || fallbackPsx.kmi30
+                    });
+                } else {
+                    psxIndexData = fallbackPsx;
+                }
                 updateKSE100Card(psxIndexData);
             }
         } catch(e) {}
@@ -261,7 +302,9 @@ async function loadData() {
         const latestDateEl = document.getElementById('data-update-date');
         setDataFeedStatus(dataSource, latestDateEl ? latestDateEl.textContent.trim() : '');
         renderImpliedNavCards();
-        await fetchLivePsxIntraday();
+        await livePsxPromise;
+        renderImpliedNavCards();
+        setDataFeedStatus(latestMufapSource, latestMufapDate);
         
     } catch (error) {
         console.error("Error loading data:", error);
@@ -892,7 +935,17 @@ function renderDirectoryTable() {
             <td><span style="font-size:0.8rem; color:var(--text-secondary);">${fund.category}</span></td>
             <td><span class="badge-risk ${fund.risk_level.toLowerCase()}">${fund.risk_level}</span></td>
             <td><span style="font-size:0.82rem; font-weight:600; color:var(--accent-gold);">${fund.rating}</span></td>
-            <td style="font-weight:600;">Rs. ${parseFloat(fund.nav).toLocaleString()}</td>
+            <td style="font-weight:600;">
+                Rs. ${parseFloat(fund.nav).toLocaleString()}
+                ${(() => {
+                    if (!psxIndexData || !isEquityFund(fund)) return '';
+                    const est = computeImpliedNavEstimate(fund, psxIndexData);
+                    if (!est) return '';
+                    const estSign = est.estChangePct >= 0 ? '+' : '';
+                    const estColor = est.estChangePct >= 0 ? 'var(--accent-green)' : 'var(--accent-red)';
+                    return `<div style="font-size:0.68rem; font-weight:600; color:${estColor}; margin-top:2px;">Est. today: Rs. ${est.impliedNav.toFixed(2)} (${estSign}${formatPctMove(est.estChangePct)}%)</div>`;
+                })()}
+            </td>
             <td style="font-weight:600; color:var(--text-secondary);">${fund.ter_ytd === 'N/A' ? 'N/A' : fund.ter_ytd + '%'}${fund.is_ter_estimated ? '*' : ''}</td>
             <td>
                 ${(function() {
@@ -1467,21 +1520,37 @@ window.showFundDetails = function(fundName) {
     document.getElementById('modal-trustee').innerText = fund.trustee;
     document.getElementById('modal-score').innerText = `${fund.screener_score} / 100`;
 
-    // --- Category-aware entry context (no speculative NAV estimate) ---
+    // --- Category-aware entry context (+ live implied intraday estimate for equity funds) ---
     const estNavEl = document.getElementById('modal-est-nav');
     if (estNavEl) {
         try {
+            let liveEstHtml = '';
+            if (isEquityFund(fund) && psxIndexData) {
+                const est = computeImpliedNavEstimate(fund, psxIndexData);
+                if (est) {
+                    const estClass = est.estChangePct >= 0 ? 'est-nav-up' : '';
+                    const estSign = est.estChangePct >= 0 ? '+' : '';
+                    const amtSign = est.estChangeAmt >= 0 ? '+' : '-';
+                    const sourceTag = livePsxState.status === 'live' ? 'Live PSX' : 'Cached PSX';
+                    liveEstHtml = `
+                        <div class="est-nav-box ${estClass}" style="margin-bottom: 10px;">
+                            <div class="est-nav-price">Est. Today (Implied): Rs. ${est.impliedNav.toFixed(4)}</div>
+                            <div class="est-nav-basis">${estSign}${formatPctMove(est.estChangePct)}% (${amtSign}Rs. ${Math.abs(est.estChangeAmt).toFixed(4)}) · ${est.benchmarkLabel} ${est.benchmarkMoveStr} (β ${est.beta})</div>
+                            <div class="est-nav-disclaimer">${sourceTag} as of ${escapeHtml(est.asOf || 'Latest')} · Official close: Rs. ${est.officialNav.toFixed(4)} (${escapeHtml(fund.validity_date || 'Latest')})</div>
+                        </div>`;
+                }
+            }
             if (typeof InvestmentAnalysis !== 'undefined') {
                 const entry = InvestmentAnalysis.analyseFund(fund, navArchive[fund.fund_name] || []);
                 const contextClass = entry.kind === 'money-market' || entry.kind === 'income' ? 'est-nav-up' : '';
-                estNavEl.innerHTML = `
+                estNavEl.innerHTML = `${liveEstHtml}
                     <div class="est-nav-box ${contextClass}">
                         <div class="est-nav-price" style="font-size:0.92rem;">${entry.label}</div>
                         <div class="est-nav-basis">${entry.detail}</div>
                         <div class="est-nav-disclaimer">Use the AMC's own cut-off time and confirmed offer price before placing an order.</div>
                     </div>`;
             } else {
-                estNavEl.innerHTML = `<div class="est-nav-box"><div class="est-nav-basis">Category: ${fund.category}</div></div>`;
+                estNavEl.innerHTML = `${liveEstHtml}<div class="est-nav-box"><div class="est-nav-basis">Category: ${fund.category}</div></div>`;
             }
         } catch (e) {
             console.warn("Entry context analysis failed:", e);
@@ -1860,11 +1929,29 @@ function updateTranchePlanner() {
 }
 
 async function fetchLivePsxIntraday() {
+    const isAndroidWebView = window.location.hostname === 'appassets.androidplatform.net';
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
     try {
-        const res = await fetch(`/api/live-psx?_cb=${Date.now()}`, { cache: 'no-store' });
-        if (!res.ok) return;
+        const res = await fetch(`/api/live-psx?_cb=${Date.now()}`, {
+            cache: 'no-store',
+            signal: controller.signal
+        });
+        if (!res.ok) {
+            let errDetail = '';
+            try {
+                const errJson = await safeJson(res);
+                if (errJson && (errJson.error_detail || errJson.error)) {
+                    errDetail = errJson.error_detail || errJson.error;
+                }
+            } catch (_) {}
+            throw new Error(errDetail || `HTTP ${res.status}`);
+        }
         const live = await safeJson(res);
-        if (!live || !live.price) return;
+        if (!live || !live.price) {
+            throw new Error('empty payload');
+        }
+        livePsxState = { status: 'live', asOf: live.as_of || '', error: '' };
         psxIndexData = Object.assign({}, psxIndexData || {}, {
             price: live.price,
             direction: live.direction,
@@ -1874,9 +1961,38 @@ async function fetchLivePsxIntraday() {
             kmi30: live.kmi30 || (psxIndexData && psxIndexData.kmi30)
         });
         updateKSE100Card(psxIndexData);
-    } catch (_) {
-        // Ignore on web/desktop where native /api/live-psx is not present
+        renderImpliedNavCards();
+        setDataFeedStatus(latestMufapSource, latestMufapDate);
+        if (fundsData.length) {
+            renderDirectoryTable();
+        }
+        const openModal = document.getElementById('fund-details-modal');
+        if (_currentModalFund && openModal && openModal.style.display === 'block') {
+            window.showFundDetails(_currentModalFund.fund_name);
+        }
+    } catch (err) {
+        if (isAndroidWebView) {
+            const rawMsg = err && err.name === 'AbortError'
+                ? 'timeout'
+                : (err && err.message ? err.message : 'network error');
+            livePsxState = { status: 'error', asOf: '', error: rawMsg };
+            renderImpliedNavCards();
+        } else {
+            livePsxState = { status: 'web', asOf: '', error: '' };
+        }
+    } finally {
+        clearTimeout(timeoutId);
     }
+}
+
+function isEquityFund(fund) {
+    const cat = String(fund?.category || '').toLowerCase();
+    return cat.includes('equity') || cat.includes('index tracker') || cat.includes('exchange traded fund');
+}
+
+function formatPctMove(pct) {
+    if (!Number.isFinite(pct)) return '0.00';
+    return Math.abs(pct) > 0 && Math.abs(pct) < 0.01 ? pct.toFixed(3) : pct.toFixed(2);
 }
 
 function parseSignedPercent(rawStr) {
@@ -1884,6 +2000,25 @@ function parseSignedPercent(rawStr) {
     const cleaned = String(rawStr).replace(/[%+,]/g, '').trim();
     const val = parseFloat(cleaned);
     return Number.isFinite(val) ? val : null;
+}
+
+function computeBenchmarkMovePct(bench) {
+    if (!bench) return null;
+    const priceNum = parseFloat(String(bench.price || '').replace(/,/g, ''));
+    const ptsNum = parseFloat(String(bench.change_points || '').replace(/[,+-]/g, ''));
+    const dirSign = bench.direction === '-' ? -1 : 1;
+    if (Number.isFinite(priceNum) && Number.isFinite(ptsNum) && priceNum > 0) {
+        const signedPts = dirSign * Math.abs(ptsNum);
+        const prevClose = priceNum - signedPts;
+        if (prevClose > 0) {
+            return (signedPts / prevClose) * 100;
+        }
+    }
+    let parsed = parseSignedPercent(bench.change_percent);
+    if (parsed !== null && bench.direction === '-' && parsed > 0) {
+        parsed = -parsed;
+    }
+    return parsed;
 }
 
 function computeImpliedNavEstimate(fund, psxData) {
@@ -1894,7 +2029,7 @@ function computeImpliedNavEstimate(fund, psxData) {
     const useKmi = Boolean(fund.is_shariah) && psxData.kmi30;
     const bench = useKmi ? psxData.kmi30 : psxData;
     const benchLabel = useKmi ? 'KMI-30' : 'KSE-100';
-    const benchMovePct = parseSignedPercent(bench.change_percent);
+    const benchMovePct = computeBenchmarkMovePct(bench);
     if (benchMovePct === null) return null;
 
     let beta = 0.90;
@@ -1911,7 +2046,7 @@ function computeImpliedNavEstimate(fund, psxData) {
         beta,
         benchmarkLabel: benchLabel,
         benchmarkPrice: bench.price || '--',
-        benchmarkMoveStr: `${benchMovePct >= 0 ? '+' : ''}${benchMovePct.toFixed(2)}%`,
+        benchmarkMoveStr: `${benchMovePct >= 0 ? '+' : ''}${formatPctMove(benchMovePct)}%`,
         asOf: bench.as_of || psxData.as_of || ''
     };
 }
@@ -1933,17 +2068,18 @@ function renderImpliedNavCards() {
         const est = computeImpliedNavEstimate(fund, psxIndexData);
         if (!est) return '';
         const sign = est.estChangePct >= 0 ? '+' : '';
+        const amtSign = est.estChangeAmt >= 0 ? '+' : '-';
         const color = est.estChangePct >= 0 ? 'var(--accent-green)' : 'var(--accent-red)';
         return `
-            <div onclick="openFundModal('${t.name.replace(/'/g, "\\'")}')" style="cursor:pointer; padding: 14px; background: rgba(255,255,255,0.03); border: 1px solid var(--border-color); border-radius: 10px;">
+            <div onclick="window.showFundDetails('${t.name.replace(/'/g, "\\'")}')" style="cursor:pointer; padding: 14px; background: rgba(255,255,255,0.03); border: 1px solid var(--border-color); border-radius: 10px;">
                 <div style="display:flex; justify-content:space-between; align-items:center;">
                     <strong style="font-size:0.9rem; color:var(--text-primary);">${t.code}</strong>
-                    <span style="font-size:0.78rem; font-weight:700; color:${color};">${sign}${est.estChangePct.toFixed(2)}%</span>
+                    <span style="font-size:0.78rem; font-weight:700; color:${color};">${sign}${formatPctMove(est.estChangePct)}% (${amtSign}Rs. ${Math.abs(est.estChangeAmt).toFixed(4)})</span>
                 </div>
                 <div style="font-size:0.72rem; color:var(--text-muted); margin-top:2px;">${t.amcShort} · β ${est.beta}</div>
                 <div style="margin-top:8px; font-size:0.68rem; font-weight:700; text-transform:uppercase; letter-spacing:0.04em; color:var(--accent-green);">Est. Today (Implied)</div>
                 <div style="font-size:1.2rem; font-weight:800; color:var(--text-primary); margin-top:2px;">Rs. ${est.impliedNav.toFixed(4)}</div>
-                <div style="font-size:0.72rem; color:var(--text-secondary); margin-top:4px;">Official: Rs. ${est.officialNav.toFixed(4)} (${fund.validity_date || 'Latest'})</div>
+                <div style="font-size:0.72rem; color:var(--text-secondary); margin-top:4px;">Official Close: Rs. ${est.officialNav.toFixed(4)} (${escapeHtml(fund.validity_date || 'Latest')})</div>
             </div>
         `;
     }).filter(Boolean).join('');
@@ -1954,9 +2090,19 @@ function renderImpliedNavCards() {
     }
 
     if (badge && psxIndexData.kmi30) {
-        const kmiPct = parseSignedPercent(psxIndexData.kmi30.change_percent);
-        const kmiColor = kmiPct !== null && kmiPct >= 0 ? 'var(--accent-green)' : 'var(--accent-red)';
-        badge.innerHTML = `KMI-30: <span style="color:${kmiColor};">${psxIndexData.kmi30.price} (${psxIndexData.kmi30.change_percent})</span> · ${psxIndexData.kmi30.as_of || psxIndexData.as_of || ''}`;
+        const kmiMove = computeBenchmarkMovePct(psxIndexData.kmi30);
+        const kmiColor = kmiMove !== null && kmiMove >= 0 ? 'var(--accent-green)' : 'var(--accent-red)';
+        const kmiSign = kmiMove !== null && kmiMove >= 0 ? '+' : '';
+        const kmiMoveStr = kmiMove !== null ? `${kmiSign}${formatPctMove(kmiMove)}%` : psxIndexData.kmi30.change_percent;
+        const kmiAsOf = escapeHtml(psxIndexData.kmi30.as_of || psxIndexData.as_of || '');
+        const kmiPrice = escapeHtml(psxIndexData.kmi30.price || '--');
+        if (livePsxState.status === 'live') {
+            badge.innerHTML = `<span style="color:var(--accent-green);">● Live PSX</span> · KMI-30: <span style="color:${kmiColor};">${kmiPrice} (${escapeHtml(kmiMoveStr)})</span> · ${kmiAsOf}`;
+        } else if (livePsxState.status === 'error') {
+            badge.innerHTML = `<span style="color:var(--accent-gold);">⚠ Live PSX failed (${escapeHtml(livePsxState.error)})</span> · Cached KMI-30: <span style="color:${kmiColor};">${kmiPrice} (${escapeHtml(kmiMoveStr)})</span> (${kmiAsOf}) · <a href="#" onclick="event.preventDefault(); refreshAllData();" style="color:var(--accent-cyan);">Retry ↻</a>`;
+        } else {
+            badge.innerHTML = `KMI-30: <span style="color:${kmiColor};">${kmiPrice} (${escapeHtml(kmiMoveStr)})</span> · ${kmiAsOf}`;
+        }
     }
 
     grid.innerHTML = cardsHtml;

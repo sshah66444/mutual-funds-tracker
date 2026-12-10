@@ -75,39 +75,87 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleLivePsxRequest(): WebResourceResponse {
-        val headers = mapOf("Cache-Control" to "no-store")
-        return try {
-            val conn = (URL("https://dps.psx.com.pk/").openConnection() as HttpURLConnection).apply {
-                connectTimeout = 10_000
-                readTimeout = 10_000
-                useCaches = false
-                setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36")
-            }
-            val html = try {
-                if (conn.responseCode in 200..299) {
-                    conn.inputStream.bufferedReader().use { it.readText() }
-                } else ""
-            } finally {
-                conn.disconnect()
-            }
-            val kse = parsePsxIndex(html, "KSE100")
-            val kmi = parsePsxIndex(html, "KMI30")
-            if (kse == null) {
-                WebResourceResponse("application/json", "utf-8", 502, "Bad Gateway", headers, ByteArrayInputStream("{\"error\":\"unavailable\"}".toByteArray()))
-            } else {
-                val root = JSONObject().apply {
-                    put("price", kse.getString("price"))
-                    put("direction", kse.getString("direction"))
-                    put("change_points", kse.getString("change_points"))
-                    put("change_percent", kse.getString("change_percent"))
-                    put("as_of", kse.getString("as_of"))
-                    if (kmi != null) put("kmi30", kmi)
+        val headers = mapOf(
+            "Cache-Control" to "no-store",
+            "Access-Control-Allow-Origin" to "*"
+        )
+        var lastError = "unavailable"
+        for (attempt in 1..3) {
+            try {
+                val conn = (URL("https://dps.psx.com.pk/").openConnection() as HttpURLConnection).apply {
+                    instanceFollowRedirects = true
+                    connectTimeout = 12_000
+                    readTimeout = 12_000
+                    useCaches = false
+                    setRequestProperty(
+                        "User-Agent",
+                        "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+                    )
+                    setRequestProperty(
+                        "Accept",
+                        "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+                    )
+                    setRequestProperty("Accept-Language", "en-US,en;q=0.9")
+                    setRequestProperty("Referer", "https://dps.psx.com.pk/")
                 }
-                WebResourceResponse("application/json", "utf-8", 200, "OK", headers, ByteArrayInputStream(root.toString().toByteArray(Charsets.UTF_8)))
+                val responseCode = conn.responseCode
+                val html = try {
+                    if (responseCode in 200..299) {
+                        conn.inputStream.bufferedReader().use { it.readText() }
+                    } else {
+                        lastError = "HTTP $responseCode"
+                        ""
+                    }
+                } finally {
+                    conn.disconnect()
+                }
+                val kse = parsePsxIndex(html, "KSE100")
+                val kmi = parsePsxIndex(html, "KMI30")
+                if (kse != null) {
+                    val root = JSONObject().apply {
+                        put("price", kse.getString("price"))
+                        put("direction", kse.getString("direction"))
+                        put("change_points", kse.getString("change_points"))
+                        put("change_percent", kse.getString("change_percent"))
+                        put("as_of", kse.getString("as_of"))
+                        if (kmi != null) put("kmi30", kmi)
+                    }
+                    return WebResourceResponse(
+                        "application/json",
+                        "utf-8",
+                        200,
+                        "OK",
+                        headers,
+                        ByteArrayInputStream(root.toString().toByteArray(Charsets.UTF_8))
+                    )
+                }
+                if (responseCode in 200..299) {
+                    lastError = "parse_failed"
+                }
+            } catch (e: Exception) {
+                lastError = "${e.javaClass.simpleName}: ${e.message ?: "unknown"}"
             }
-        } catch (_: Exception) {
-            WebResourceResponse("application/json", "utf-8", 502, "Bad Gateway", headers, ByteArrayInputStream("{\"error\":\"network\"}".toByteArray()))
+            if (attempt < 3) {
+                try {
+                    Thread.sleep(400)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    break
+                }
+            }
         }
+        val errJson = JSONObject().apply {
+            put("error", "unavailable")
+            put("error_detail", lastError)
+        }.toString()
+        return WebResourceResponse(
+            "application/json",
+            "utf-8",
+            502,
+            "Bad Gateway",
+            headers,
+            ByteArrayInputStream(errJson.toByteArray(Charsets.UTF_8))
+        )
     }
 
     private fun parsePsxIndex(html: String, dataName: String): JSONObject? {

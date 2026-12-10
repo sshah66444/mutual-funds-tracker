@@ -26,15 +26,12 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          cache: pip
-          cache-dependency-path: requirements-nav-updater.txt
 
       - name: Install updater dependencies
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install --requirement requirements-nav-updater.txt || python -m pip install beautifulsoup4 curl_cffi playwright
-          sudo apt-get update || true
-          python -m playwright install --with-deps chromium || python -m playwright install chromium
+          python -m pip install --no-cache-dir beautifulsoup4 curl_cffi
+          python -m pip install --no-cache-dir playwright || true
+          python -m playwright install --with-deps chromium || python -m playwright install chromium || true
 
       - name: Test parsers and validation
         run: python -m unittest discover -s tests -v

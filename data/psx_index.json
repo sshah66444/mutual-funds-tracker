@@ -1,17 +1,21 @@
 {
-  "price": "170,407.69",
+  "price": "170,202.88",
   "direction": "-",
-  "change_points": "153.08",
-  "change_percent": "-0.09%",
-  "as_of": "Dec 11, 2026 4:50 PM",
+  "change_points": "204.81",
+  "change_percent": "-0.12%",
+  "as_of": "Dec 14, 2026 3:50 PM",
   "kmi30": {
-    "price": "251,583.33",
-    "direction": "+",
-    "change_points": "257.99",
-    "change_percent": "0.10%",
-    "as_of": "Dec 11, 2026 4:50 PM"
+    "price": "250,939.68",
+    "direction": "-",
+    "change_points": "643.65",
+    "change_percent": "-0.26%",
+    "as_of": "Dec 14, 2026 3:50 PM"
   },
   "history": [
+    {
+      "date": "2026-12-14",
+      "price": 170202.88
+    },
     {
       "date": "2026-12-11",
       "price": 170407.69
@@ -1047,10 +1051,6 @@
     {
       "date": "2025-11-27",
       "price": 165373.31
-    },
-    {
-      "date": "2025-11-26",
-      "price": 163188.53
     }
   ]
 }

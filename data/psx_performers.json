@@ -3,104 +3,95 @@
     {
       "symbol": "CSIL",
       "name": "Crescent Star Insurance Limited",
-      "price": "7.35",
-      "direction": "+",
-      "change": "0.31",
-      "percent": "4.40%",
-      "volume": "74,285,264"
+      "price": "6.94",
+      "direction": "-",
+      "change": "-0.10",
+      "percent": "-1.42%",
+      "volume": "99,297,480"
     },
     {
       "symbol": "WAVESAPP",
       "name": "Waves Home Appliances Limited",
-      "price": "7.00",
+      "price": "6.75",
       "direction": "-",
-      "change": "-0.61",
-      "percent": "-8.02%",
-      "volume": "48,588,169"
+      "change": "-0.86",
+      "percent": "-11.30%",
+      "volume": "76,544,517"
     },
     {
       "symbol": "PASL",
       "name": "Pervez Ahmed Consultancy Services Ltd.",
-      "price": "6.82",
+      "price": "6.59",
       "direction": "+",
-      "change": "0.26",
-      "percent": "3.96%",
-      "volume": "15,279,488"
+      "change": "0.03",
+      "percent": "0.46%",
+      "volume": "25,924,116"
     },
     {
       "symbol": "WTL",
       "name": "Worldcall Telecom Limited",
-      "price": "1.12",
-      "direction": "+",
-      "change": "0.01",
-      "percent": "0.90%",
-      "volume": "11,482,446"
+      "price": "1.09",
+      "direction": "-",
+      "change": "-0.02",
+      "percent": "-1.80%",
+      "volume": "24,009,454"
     },
     {
-      "symbol": "TPLL",
-      "name": "TPL Life Insurance Limited",
-      "price": "15.81",
+      "symbol": "TPLRF1",
+      "name": "TPL REIT Fund I",
+      "price": "8.09",
       "direction": "-",
-      "change": "-1.71",
-      "percent": "-9.76%",
-      "volume": "11,252,690"
+      "change": "-0.62",
+      "percent": "-7.12%",
+      "volume": "18,319,610"
     },
     {
       "symbol": "NGLEL",
       "name": "Ningbo Green Light Energy Limited",
-      "price": "11.89",
+      "price": "11.31",
       "direction": "-",
-      "change": "-0.68",
-      "percent": "-5.41%",
-      "volume": "11,102,396"
-    },
-    {
-      "symbol": "BAPL",
-      "name": "Bawany Air Products Limited",
-      "price": "7.00",
-      "direction": "+",
-      "change": "0.14",
-      "percent": "2.04%",
-      "volume": "11,047,820"
-    },
-    {
-      "symbol": "TSPL",
-      "name": "Tri-Star Power Limited",
-      "price": "26.11",
-      "direction": "-",
-      "change": "-1.19",
-      "percent": "-4.36%",
-      "volume": "10,145,307"
-    },
-    {
-      "symbol": "BOP",
-      "name": "The Bank of Punjab",
-      "price": "29.50",
-      "direction": "+",
-      "change": "0.46",
-      "percent": "1.58%",
-      "volume": "9,231,382"
+      "change": "-1.26",
+      "percent": "-10.02%",
+      "volume": "15,166,989"
     },
     {
       "symbol": "KEL",
       "name": "K-Electric Limited",
-      "price": "5.70",
+      "price": "5.52",
+      "direction": "-",
+      "change": "-0.13",
+      "percent": "-2.30%",
+      "volume": "15,019,521"
+    },
+    {
+      "symbol": "PACE",
+      "name": "Pace (Pakistan) Limited",
+      "price": "7.27",
+      "direction": "-",
+      "change": "-0.76",
+      "percent": "-9.46%",
+      "volume": "14,819,419"
+    },
+    {
+      "symbol": "BOP",
+      "name": "The Bank of Punjab",
+      "price": "29.05",
       "direction": "+",
-      "change": "0.05",
-      "percent": "0.89%",
-      "volume": "7,254,952"
+      "change": "0.01",
+      "percent": "0.03%",
+      "volume": "14,682,520"
+    },
+    {
+      "symbol": "BAPL",
+      "name": "Bawany Air Products Limited",
+      "price": "6.75",
+      "direction": "-",
+      "change": "-0.11",
+      "percent": "-1.60%",
+      "volume": "14,072,451"
     }
   ],
   "gainers": [
-    {
-      "symbol": "PIL",
-      "name": "PICIC Insurance Limited",
-      "price": "6.45",
-      "direction": "+",
-      "change": "0.73",
-      "percent": "12.76%",
-      "volume": "825,078"
-    },
     {
       "symbol": "NCML",
       "name": "Nazir Cotton Mills Limited",
@@ -108,7 +99,16 @@
       "direction": "+",
       "change": "1.93",
       "percent": "10.03%",
-      "volume": "45,996"
+      "volume": "46,355"
+    },
+    {
+      "symbol": "DSIL",
+      "name": "D.S. Industries Limited",
+      "price": "59.83",
+      "direction": "+",
+      "change": "5.44",
+      "percent": "10.00%",
+      "volume": "2,453,349"
     },
     {
       "symbol": "ELCM",
@@ -117,7 +117,7 @@
       "direction": "+",
       "change": "21.37",
       "percent": "10.00%",
-      "volume": "3,831"
+      "volume": "4,512"
     },
     {
       "symbol": "LEUL",
@@ -126,7 +126,25 @@
       "direction": "+",
       "change": "24.17",
       "percent": "10.00%",
-      "volume": "11,059"
+      "volume": "28,079"
+    },
+    {
+      "symbol": "PAKL",
+      "name": "Pak Leather Crafts Limited",
+      "price": "80.18",
+      "direction": "+",
+      "change": "7.29",
+      "percent": "10.00%",
+      "volume": "54,106"
+    },
+    {
+      "symbol": "SSOM",
+      "name": "S.S.Oil Mills Limited",
+      "price": "707.91",
+      "direction": "+",
+      "change": "64.36",
+      "percent": "10.00%",
+      "volume": "485,813"
     },
     {
       "symbol": "SEL",
@@ -135,7 +153,16 @@
       "direction": "+",
       "change": "2.98",
       "percent": "10.00%",
-      "volume": "178,518"
+      "volume": "189,305"
+    },
+    {
+      "symbol": "SHEZ",
+      "name": "Shezan International Limited",
+      "price": "327.79",
+      "direction": "+",
+      "change": "29.80",
+      "percent": "10.00%",
+      "volume": "51,546"
     },
     {
       "symbol": "EWIC",
@@ -144,7 +171,7 @@
       "direction": "+",
       "change": "9.67",
       "percent": "10.00%",
-      "volume": "1,905"
+      "volume": "2,013"
     },
     {
       "symbol": "ZAHID",
@@ -153,45 +180,36 @@
       "direction": "+",
       "change": "5.95",
       "percent": "10.00%",
-      "volume": "212,822"
-    },
-    {
-      "symbol": "SHEZ",
-      "name": "Shezan International Limited",
-      "price": "327.77",
-      "direction": "+",
-      "change": "29.78",
-      "percent": "9.99%",
-      "volume": "45,390"
-    },
-    {
-      "symbol": "PINL",
-      "name": "Premier Insurance Limited",
-      "price": "11.01",
-      "direction": "+",
-      "change": "1.00",
-      "percent": "9.99%",
-      "volume": "1,774,710"
-    },
-    {
-      "symbol": "GCWLPRS",
-      "name": "Ghani Chemworld Limited(PRS)",
-      "price": "119.00",
-      "direction": "+",
-      "change": "9.84",
-      "percent": "9.01%",
-      "volume": "59"
+      "volume": "217,655"
     }
   ],
   "losers": [
     {
-      "symbol": "GEMBCEM",
-      "name": "Burj Clean Energy Modaraba(GEM)",
-      "price": "12.66",
+      "symbol": "WAVESAPP",
+      "name": "Waves Home Appliances Limited",
+      "price": "6.75",
       "direction": "-",
-      "change": "-1.41",
+      "change": "-0.86",
+      "percent": "-11.30%",
+      "volume": "76,544,517"
+    },
+    {
+      "symbol": "SIBL",
+      "name": "Security Investment Bank Limited",
+      "price": "8.67",
+      "direction": "-",
+      "change": "-1.00",
+      "percent": "-10.34%",
+      "volume": "425,230"
+    },
+    {
+      "symbol": "NGLEL",
+      "name": "Ningbo Green Light Energy Limited",
+      "price": "11.31",
+      "direction": "-",
+      "change": "-1.26",
       "percent": "-10.02%",
-      "volume": "15"
+      "volume": "15,166,989"
     },
     {
       "symbol": "UCAPM",
@@ -200,7 +218,7 @@
       "direction": "-",
       "change": "-5.58",
       "percent": "-10.00%",
-      "volume": "3,138,634"
+      "volume": "3,143,047"
     },
     {
       "symbol": "ASHT",
@@ -209,7 +227,7 @@
       "direction": "-",
       "change": "-5.31",
       "percent": "-10.00%",
-      "volume": "143,578"
+      "volume": "145,776"
     },
     {
       "symbol": "FIL",
@@ -218,61 +236,43 @@
       "direction": "-",
       "change": "-38.47",
       "percent": "-10.00%",
-      "volume": "15,768"
-    },
-    {
-      "symbol": "TPLL",
-      "name": "TPL Life Insurance Limited",
-      "price": "15.81",
-      "direction": "-",
-      "change": "-1.71",
-      "percent": "-9.76%",
-      "volume": "11,252,690"
-    },
-    {
-      "symbol": "GEMMEL",
-      "name": "Mughal Energy Limited(GEM)",
-      "price": "57.00",
-      "direction": "-",
-      "change": "-5.87",
-      "percent": "-9.34%",
-      "volume": "627"
+      "volume": "17,014"
     },
     {
       "symbol": "FSWL",
       "name": "Fateh Sports Wear Limited",
-      "price": "230.00",
+      "price": "227.44",
       "direction": "-",
-      "change": "-22.71",
-      "percent": "-8.99%",
-      "volume": "4,080"
+      "change": "-25.27",
+      "percent": "-10.00%",
+      "volume": "4,576"
     },
     {
-      "symbol": "TPL",
-      "name": "TPL Corp Limited",
-      "price": "21.30",
+      "symbol": "TPLL",
+      "name": "TPL Life Insurance Limited",
+      "price": "15.77",
       "direction": "-",
-      "change": "-2.00",
-      "percent": "-8.58%",
-      "volume": "5,800,032"
+      "change": "-1.75",
+      "percent": "-9.99%",
+      "volume": "11,747,564"
     },
     {
-      "symbol": "WAVESAPP",
-      "name": "Waves Home Appliances Limited",
-      "price": "7.00",
+      "symbol": "ARCTM",
+      "name": "Arctic Textile Mills Limited",
+      "price": "57.75",
       "direction": "-",
-      "change": "-0.61",
-      "percent": "-8.02%",
-      "volume": "48,588,169"
+      "change": "-6.37",
+      "percent": "-9.93%",
+      "volume": "73,175"
     },
     {
-      "symbol": "FPRM",
-      "name": "First Paramount Modaraba",
-      "price": "17.86",
+      "symbol": "LSEFSL",
+      "name": "LSE Financial Services Limited.",
+      "price": "2.63",
       "direction": "-",
-      "change": "-1.32",
-      "percent": "-6.88%",
-      "volume": "2,221,763"
+      "change": "-0.29",
+      "percent": "-9.93%",
+      "volume": "6,415,496"
     }
   ]
 }
